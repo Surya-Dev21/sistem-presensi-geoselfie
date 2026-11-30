@@ -1,17 +1,17 @@
+import { toast as sonnerToast } from "sonner";
 import Swal from "sweetalert2";
 
-const isDark = () =>
-    typeof document !== "undefined" &&
-    document.documentElement.classList.contains("dark");
+export const toastSuccess = (msg: string) => {
+    sonnerToast.success(msg);
+};
 
-// Basis tampilan agar SweetAlert mengikuti tema aplikasi
-export const swalBase = () => ({
-    background: isDark() ? "#0f172a" : "#ffffff",
-    color: isDark() ? "#e2e8f0" : "#0f172a",
-    confirmButtonColor: "#1e40af", // blue-800
-    cancelButtonColor: "#64748b", // slate-500
-    customClass: { popup: "rounded-2xl" },
-});
+export const toastError = (msg: string) => {
+    sonnerToast.error(msg);
+};
+
+export const toastInfo = (msg: string) => {
+    sonnerToast.info(msg);
+};
 
 type ConfirmOptions = {
     title: string;
@@ -20,50 +20,30 @@ type ConfirmOptions = {
     danger?: boolean;
 };
 
+// Fallback untuk halaman role Guru/Pegawai yang belum dimigrasikan
 export async function confirmAction({
     title,
     text,
     confirmText = "Ya, lanjutkan",
     danger = false,
 }: ConfirmOptions) {
+    const isDark =
+        typeof document !== "undefined" &&
+        document.documentElement.classList.contains("dark");
+
     const result = await Swal.fire({
-        ...swalBase(),
+        background: isDark ? "#0f172a" : "#ffffff",
+        color: isDark ? "#e2e8f0" : "#0f172a",
         title,
         text,
         icon: danger ? "warning" : "question",
         showCancelButton: true,
         confirmButtonText: confirmText,
         cancelButtonText: "Batal",
-        confirmButtonColor: danger ? "#e11d48" : "#1e40af", // rose-600 / blue-800
+        confirmButtonColor: danger ? "#e11d48" : "#1e40af",
+        cancelButtonColor: "#64748b",
         reverseButtons: true,
-        focusCancel: danger,
+        customClass: { popup: "rounded-2xl" },
     });
-
     return result.isConfirmed;
-}
-
-export function toastSuccess(message: string) {
-    Swal.fire({
-        ...swalBase(),
-        toast: true,
-        position: "top-end",
-        icon: "success",
-        title: message,
-        showConfirmButton: false,
-        timer: 3000,
-        timerProgressBar: true,
-    });
-}
-
-export function toastError(message: string) {
-    Swal.fire({
-        ...swalBase(),
-        toast: true,
-        position: "top-end",
-        icon: "error",
-        title: message,
-        showConfirmButton: false,
-        timer: 3500,
-        timerProgressBar: true,
-    });
 }

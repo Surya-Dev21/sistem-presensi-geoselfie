@@ -14,12 +14,31 @@ import {
     Bar,
     BarChart,
     CartesianGrid,
-    ResponsiveContainer,
-    Tooltip,
     XAxis,
     YAxis,
 } from "recharts";
 import AdminLayout from "@/components/admin-layout";
+import {
+    ChartContainer,
+    ChartTooltip,
+    ChartTooltipContent,
+} from "@/components/ui/chart";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+const chartConfig = {
+    hadir: {
+        label: "Hadir",
+        color: "#1e40af",
+    },
+    izin: {
+        label: "Izin",
+        color: "#60a5fa",
+    },
+    sakit: {
+        label: "Sakit",
+        color: "#f43f5e",
+    },
+};
 
 const WARNA_STATUS = {
     Hadir: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
@@ -27,25 +46,6 @@ const WARNA_STATUS = {
     Sakit: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
     Alpa: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
 };
-
-function TooltipChart({ active, payload, label }) {
-    if (!active || !payload?.length) return null;
-
-    return (
-        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] shadow-lg dark:border-slate-700 dark:bg-slate-800">
-            <p className="font-bold text-slate-700 dark:text-white">{label}</p>
-            {payload.map((item) => (
-                <p key={item.dataKey} className="text-slate-500 dark:text-slate-300">
-                    <span
-                        className="mr-1.5 inline-block h-2 w-2 rounded-full"
-                        style={{ background: item.color }}
-                    />
-                    {item.name}: <span className="font-bold">{item.value}</span>
-                </p>
-            ))}
-        </div>
-    );
-}
 
 function LegendDot({ warna, label }) {
     return (
@@ -200,42 +200,37 @@ export default function Dashboard({
                         <LegendDot warna="#f43f5e" label="Sakit" />
                     </div>
 
-                    <div className="h-64 w-full mt-2 text-slate-400">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart
-                                data={trenPresensi}
-                                margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
-                            >
-                                <CartesianGrid
-                                    strokeDasharray="3 3"
-                                    vertical={false}
-                                    stroke="currentColor"
-                                    opacity={0.15}
-                                />
-                                <XAxis
-                                    dataKey="label"
-                                    tickLine={false}
-                                    axisLine={false}
-                                    interval={periode === "bulanan" ? 4 : 0}
-                                    tick={{ fill: "currentColor", fontSize: 10 }}
-                                />
-                                <YAxis
-                                    allowDecimals={false}
-                                    tickLine={false}
-                                    axisLine={false}
-                                    width={30}
-                                    tick={{ fill: "currentColor", fontSize: 10 }}
-                                />
-                                <Tooltip
-                                    cursor={{ fill: "currentColor", opacity: 0.06 }}
-                                    content={<TooltipChart />}
-                                />
-                                <Bar dataKey="hadir" name="Hadir" fill="#1e40af" radius={[4, 4, 0, 0]} maxBarSize={periode === "bulanan" ? 12 : 18} />
-                                <Bar dataKey="izin" name="Izin" fill="#60a5fa" radius={[4, 4, 0, 0]} maxBarSize={periode === "bulanan" ? 12 : 18} />
-                                <Bar dataKey="sakit" name="Sakit" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={periode === "bulanan" ? 12 : 18} />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
+                    <ChartContainer config={chartConfig} className="h-64 w-full mt-2">
+                        <BarChart
+                            data={trenPresensi}
+                            margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
+                        >
+                            <CartesianGrid
+                                strokeDasharray="3 3"
+                                vertical={false}
+                            />
+                            <XAxis
+                                dataKey="label"
+                                tickLine={false}
+                                axisLine={false}
+                                interval={periode === "bulanan" ? 4 : 0}
+                                tickMargin={8}
+                            />
+                            <YAxis
+                                allowDecimals={false}
+                                tickLine={false}
+                                axisLine={false}
+                                width={30}
+                            />
+                            <ChartTooltip
+                                cursor={false}
+                                content={<ChartTooltipContent indicator="dot" />}
+                            />
+                            <Bar dataKey="hadir" fill="var(--color-hadir)" radius={[4, 4, 0, 0]} maxBarSize={periode === "bulanan" ? 12 : 18} />
+                            <Bar dataKey="izin" fill="var(--color-izin)" radius={[4, 4, 0, 0]} maxBarSize={periode === "bulanan" ? 12 : 18} />
+                            <Bar dataKey="sakit" fill="var(--color-sakit)" radius={[4, 4, 0, 0]} maxBarSize={periode === "bulanan" ? 12 : 18} />
+                        </BarChart>
+                    </ChartContainer>
 
                     {!adaDataChart && (
                         <p className="text-center text-[11px] text-slate-400 mt-2">
@@ -292,8 +287,8 @@ export default function Dashboard({
                         </Link>
                     </div>
 
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-xs">
+                    <ScrollArea className="w-full">
+                        <table className="w-full text-left border-collapse text-xs min-w-[540px]">
                             <thead>
                                 <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                     <th className="py-2.5 px-4">Nama Guru</th>
@@ -338,7 +333,7 @@ export default function Dashboard({
                                 )}
                             </tbody>
                         </table>
-                    </div>
+                    </ScrollArea>
                 </section>
             </div>
         </AdminLayout>

@@ -12,8 +12,18 @@ import {
     FiXCircle,
 } from 'react-icons/fi';
 import AdminLayout from '@/components/admin-layout';
-import { confirmAction, swalBase, toastSuccess } from '@/lib/swal';
-import Swal from 'sweetalert2';
+import { toastSuccess } from '@/lib/swal';
+import { useConfirm } from '@/components/confirm-provider';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 const STATUS_BADGE = {
     Menunggu:
@@ -42,7 +52,11 @@ const labelHalaman = (label) =>
     label.replace('&laquo;', '«').replace('&raquo;', '»');
 
 export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
+    const confirm = useConfirm();
     const [cari, setCari] = useState(filter?.cari ?? '');
+    const [itemTolak, setItemTolak] = useState(null);
+    const [alasanTolak, setAlasanTolak] = useState('');
+    const [errorAlasan, setErrorAlasan] = useState('');
 
     const gantiFilter = (status) => {
         router.get(
@@ -62,7 +76,7 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
     };
 
     const setujui = async (item) => {
-        const ok = await confirmAction({
+        const ok = await confirm({
             title: 'Setujui pengajuan?',
             text: `${item.nama} · ${item.jenis} · ${item.tgl_mulai} s/d ${item.tgl_selesai}`,
             confirmText: 'Setujui',
@@ -79,30 +93,29 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
         );
     };
 
-    const tolak = async (item) => {
-        const { value, isConfirmed } = await Swal.fire({
-            ...swalBase(),
-            title: 'Tolak pengajuan?',
-            input: 'textarea',
-            inputLabel: 'Alasan penolakan (wajib, min. 5 karakter)',
-            inputPlaceholder:
-                'Contoh: bukti tidak jelas, tanggal bentrok dengan jadwal mengajar...',
-            showCancelButton: true,
-            confirmButtonText: 'Tolak pengajuan',
-            cancelButtonText: 'Batal',
-            confirmButtonColor: '#e11d48',
-            reverseButtons: true,
-            inputValidator: (v) =>
-                !v || v.trim().length < 5 ? 'Alasan minimal 5 karakter.' : undefined,
-        });
-        if (!isConfirmed) return;
+    const bukaDialogTolak = (item) => {
+        setItemTolak(item);
+        setAlasanTolak('');
+        setErrorAlasan('');
+    };
+
+    const submitTolak = (e) => {
+        e?.preventDefault();
+        const trim = alasanTolak.trim();
+        if (trim.length < 5) {
+            setErrorAlasan('Alasan minimal 5 karakter.');
+            return;
+        }
 
         router.patch(
-            `/admin/izin/${item.id}`,
-            { status_approval: 'rejected', catatan_admin: value.trim() },
+            `/admin/izin/${itemTolak.id}`,
+            { status_approval: 'rejected', catatan_admin: trim },
             {
                 preserveScroll: true,
-                onSuccess: () => toastSuccess('Pengajuan ditolak'),
+                onSuccess: () => {
+                    toastSuccess('Pengajuan ditolak');
+                    setItemTolak(null);
+                },
             }
         );
     };
@@ -201,8 +214,8 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
                 ) : (
                     <>
                         {/* DESKTOP */}
-                        <div className="hidden md:block overflow-x-auto">
-                            <table className="w-full text-left border-collapse">
+                        <ScrollArea className="hidden md:block w-full">
+                            <table className="w-full text-left border-collapse min-w-[620px]">
                                 <thead>
                                     <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                                         <th scope="col" className="py-3 px-4">Guru</th>
@@ -268,7 +281,7 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
                                                         </button>
                                                         <button
                                                             type="button"
-                                                            onClick={() => tolak(item)}
+                                                            onClick={() => bukaDialogTolak(item)}
                                                             className="h-8 px-2.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-[10px] font-bold transition"
                                                         >
                                                             Tolak
@@ -282,7 +295,7 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
                                     ))}
                                 </tbody>
                             </table>
-                        </div>
+                        </ScrollArea>
 
                         {/* MOBILE */}
                         <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
@@ -394,6 +407,58 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
                     </div>
                 </div>
             )}
+
+            {/* Modal Dialog Tolak Izin (shadcn/ui) */}
+            <Dialog open={Boolean(itemTolak)} onOpenChange={(v) => !v && setItemTolak(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Tolak Pengajuan Izin?</DialogTitle>
+                        <DialogDescription>
+                            {itemTolak?.nama} · {itemTolak?.jenis}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submitTolak} className="space-y-3">
+                        <div>
+                            <label
+                                htmlFor="alasan-tolak"
+                                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+                            >
+                                Alasan penolakan (wajib, min. 5 karakter)
+                            </label>
+                            <textarea
+                                id="alasan-tolak"
+                                value={alasanTolak}
+                                onChange={(e) => {
+                                    setAlasanTolak(e.target.value);
+                                    if (errorAlasan) setErrorAlasan('');
+                                }}
+                                rows={3}
+                                placeholder="Contoh: bukti tidak jelas, tanggal bentrok dengan jadwal mengajar..."
+                                className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                            />
+                            {errorAlasan && (
+                                <p className="text-[11px] text-rose-500 mt-1">{errorAlasan}</p>
+                            )}
+                        </div>
+                        <DialogFooter className="gap-2 sm:gap-0">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setItemTolak(null)}
+                            >
+                                Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                variant="destructive"
+                                className="bg-rose-600 hover:bg-rose-700"
+                            >
+                                Tolak Pengajuan
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </AdminLayout>
     );
 }

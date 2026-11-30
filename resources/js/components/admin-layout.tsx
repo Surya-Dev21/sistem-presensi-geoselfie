@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Link, router, usePage } from "@inertiajs/react";
 import {
     FiBarChart2,
@@ -8,18 +8,40 @@ import {
     FiFileText,
     FiGrid,
     FiLogOut,
-    FiMenu,
     FiSettings,
     FiUsers,
-    FiX,
 } from "react-icons/fi";
-import { FlashAlert } from "@/components/flash-alert";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { confirmAction } from "@/lib/swal";
+import { ConfirmProvider, useConfirm } from "@/components/confirm-provider";
+import { Toaster } from "@/components/ui/sonner";
+import {
+    Sidebar,
+    SidebarContent,
+    SidebarGroup,
+    SidebarGroupContent,
+    SidebarGroupLabel,
+    SidebarHeader,
+    SidebarInset,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+    SidebarProvider,
+    SidebarTrigger,
+} from "@/components/ui/sidebar";
 
 const SCHOOL_LOGO = "/images/smkpbb.png";
 const SCHOOL_ABBR = "SIPRES";
 const SCHOOL_FULL = "SMK Pembangunan Bandung Barat";
+
+// Palet biru brand sekolah (blue-900 / blue-800) dipetakan ke token sidebar shadcn.
+const SIDEBAR_THEME = {
+    "--sidebar": "oklch(0.379 0.146 265.522)",
+    "--sidebar-foreground": "oklch(0.985 0 0)",
+    "--sidebar-accent": "oklch(1 0 0 / 15%)",
+    "--sidebar-accent-foreground": "oklch(0.985 0 0)",
+    "--sidebar-border": "oklch(1 0 0 / 12%)",
+    "--sidebar-ring": "oklch(0.723 0.219 149.579)",
+} as React.CSSProperties;
 
 interface AdminLayoutProps {
     children: React.ReactNode;
@@ -35,7 +57,15 @@ type NotifikasiAdmin = {
     waktu: string;
 };
 
-export default function AdminLayout({ children, title }: AdminLayoutProps) {
+export default function AdminLayout(props: AdminLayoutProps) {
+    return (
+        <ConfirmProvider>
+            <AdminLayoutShell {...props} />
+        </ConfirmProvider>
+    );
+}
+
+function AdminLayoutShell({ children, title }: AdminLayoutProps) {
     const page = usePage();
     const { auth, notifikasiAdmin, jumlahIzinPending } = page.props as {
         auth?: { user?: { nama?: string; name?: string; email?: string } };
@@ -43,47 +73,9 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
         jumlahIzinPending?: number;
     };
 
-    const [isMobile, setIsMobile] = useState(false);
-    const [sidebarOpen, setSidebarOpen] = useState(() => {
-        if (typeof window !== "undefined") {
-            const saved = localStorage.getItem("admin_sidebar_open");
-            if (saved !== null) {
-                return JSON.parse(saved);
-            }
-            return window.innerWidth >= 1024;
-        }
-        return true;
-    });
-    const [notifOpen, setNotifOpen] = useState(false);
-    const [menuOpen, setMenuOpen] = useState(false);
-
-    const toggleSidebar = () => {
-        setSidebarOpen((prev) => {
-            const nextState = !prev;
-            if (typeof window !== "undefined") {
-                localStorage.setItem("admin_sidebar_open", JSON.stringify(nextState));
-            }
-            return nextState;
-        });
-    };
-
-    const closeSidebar = () => {
-        setSidebarOpen(false);
-        if (typeof window !== "undefined") {
-            localStorage.setItem("admin_sidebar_open", "false");
-        }
-    };
-
-    // Sinkronkan perilaku sidebar dengan ukuran layar
-    useEffect(() => {
-        const mq = window.matchMedia("(max-width: 1023px)");
-        const handleResize = () => {
-            setIsMobile(mq.matches);
-        };
-        handleResize();
-        mq.addEventListener("change", handleResize);
-        return () => mq.removeEventListener("change", handleResize);
-    }, []);
+    const confirm = useConfirm();
+    const [notifOpen, setNotifOpen] = React.useState(false);
+    const [menuOpen, setMenuOpen] = React.useState(false);
 
     const nama = auth?.user?.nama || auth?.user?.name || auth?.user?.email || "Admin";
     const inisial =
@@ -106,7 +98,7 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
     ];
 
     const logout = async () => {
-        const ok = await confirmAction({
+        const ok = await confirm({
             title: "Keluar dari sistem?",
             text: "Anda akan keluar dari panel admin.",
             confirmText: "Keluar",
@@ -118,92 +110,65 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
     };
 
     return (
-        <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col lg:flex-row text-slate-800 dark:text-slate-100">
-            {/* Backdrop mobile */}
-            {isMobile && sidebarOpen && (
-                <div
-                    className="fixed inset-0 bg-black/40 z-40 lg:hidden"
-                    onClick={closeSidebar}
-                    aria-hidden="true"
-                />
-            )}
-
-            {/* ── SIDEBAR ── */}
-            <aside
-                className={`
-                    fixed inset-y-0 left-0 z-50 bg-blue-900 text-white flex flex-col
-                    transition-all duration-300 ease-in-out lg:static
-                    ${isMobile
-                        ? (sidebarOpen ? "translate-x-0 w-64" : "-translate-x-full w-64")
-                        : (sidebarOpen ? "w-64" : "w-0 -translate-x-full lg:translate-x-0 lg:w-0 overflow-hidden border-r-0")
-                    }
-                `}
-            >
-                <div className="flex items-center justify-between px-4 py-3.5 border-b border-blue-800 min-w-[256px]">
-                    <Link href="/admin/dashboard" className="flex items-center gap-2.5 min-w-0">
-                        <img
-                            src={SCHOOL_LOGO}
-                            alt={SCHOOL_FULL}
-                            className="w-9 h-9 object-contain flex-shrink-0"
-                        />
-                        <div className="min-w-0">
-                            <p className="text-sm font-black text-white tracking-widest leading-none">
-                                {SCHOOL_ABBR}
-                            </p>
-                            <p className="text-[9px] text-blue-100 font-medium leading-tight truncate mt-0.5">
-                                {SCHOOL_FULL}
-                            </p>
-                        </div>
-                    </Link>
-                    <button
-                        type="button"
-                        onClick={closeSidebar}
-                        className="lg:hidden p-1.5 rounded-lg hover:bg-white/10 transition text-blue-100 hover:text-white"
-                        aria-label="Tutup menu"
-                    >
-                        <FiX className="h-4 w-4" />
-                    </button>
-                </div>
-
-                <nav className="flex-1 p-3 space-y-1 overflow-y-auto min-w-[256px]">
-                    <p className="px-2 py-1 text-[10px] font-bold tracking-widest text-blue-200 uppercase">
-                        Administrasi
-                    </p>
-                    {navItems.map(({ label, href, Icon, active }) => (
+        <SidebarProvider style={SIDEBAR_THEME}>
+            <Sidebar collapsible="icon" className="[&_[data-sidebar=sidebar]]:border-r-0">
+                <SidebarHeader className="border-b border-sidebar-border">
+                    <div className="flex items-center gap-2.5 px-1 py-1">
                         <Link
-                            key={href}
-                            href={href}
-                            onClick={() => {
-                                if (isMobile) closeSidebar();
-                            }}
-                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
-                                active
-                                    ? "bg-white/15 text-white"
-                                    : "text-blue-100 hover:bg-white/10 hover:text-white"
-                            }`}
+                            href="/admin/dashboard"
+                            className="flex min-w-0 flex-1 items-center gap-2.5"
                         >
-                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            {label}
+                            <img
+                                src={SCHOOL_LOGO}
+                                alt={SCHOOL_FULL}
+                                className="h-9 w-9 shrink-0 object-contain"
+                            />
+                            <div className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">
+                                <span className="truncate text-sm font-black tracking-widest text-sidebar-foreground">
+                                    {SCHOOL_ABBR}
+                                </span>
+                                <span className="truncate text-[9px] font-medium text-sidebar-foreground/70">
+                                    {SCHOOL_FULL}
+                                </span>
+                            </div>
                         </Link>
-                    ))}
-                </nav>
-            </aside>
+                        <SidebarTrigger className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:hidden" />
+                    </div>
+                </SidebarHeader>
 
-            {/* ── AREA UTAMA ── */}
-            <div className="flex-1 flex flex-col min-w-0">
-                <header className="sticky top-0 z-30 h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 px-3 sm:px-4">
-                    {/* Hamburger: mobile + desktop */}
-                    <button
-                        type="button"
-                        onClick={toggleSidebar}
-                        className="p-2 rounded-lg text-slate-600 hover:bg-blue-50 hover:text-blue-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white transition-colors flex-shrink-0"
-                        aria-label={sidebarOpen ? "Tutup sidebar" : "Buka sidebar"}
-                        title={sidebarOpen ? "Tutup sidebar" : "Buka sidebar"}
-                    >
-                        <FiMenu className="h-5 w-5" />
-                    </button>
+                <SidebarContent>
+                    <SidebarGroup>
+                        <SidebarGroupLabel className="text-sidebar-foreground/60">
+                            Administrasi
+                        </SidebarGroupLabel>
+                        <SidebarGroupContent>
+                            <SidebarMenu>
+                                {navItems.map(({ label, href, Icon, active }) => (
+                                    <SidebarMenuItem key={href}>
+                                        <SidebarMenuButton
+                                            asChild
+                                            isActive={active}
+                                            tooltip={label}
+                                            className="h-10 text-xs font-bold text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
+                                        >
+                                            <Link href={href}>
+                                                <Icon className="h-4 w-4" aria-hidden="true" />
+                                                <span>{label}</span>
+                                            </Link>
+                                        </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                ))}
+                            </SidebarMenu>
+                        </SidebarGroupContent>
+                    </SidebarGroup>
+                </SidebarContent>
+            </Sidebar>
 
-                    <h1 className="text-xs sm:text-sm font-black text-slate-800 dark:text-white truncate">
+            <SidebarInset className="bg-slate-100 dark:bg-slate-950">
+                <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 dark:border-slate-800 dark:bg-slate-900 sm:px-4">
+                    <SidebarTrigger className="-ml-1" aria-label="Buka atau tutup sidebar" />
+
+                    <h1 className="truncate text-xs font-black text-slate-800 dark:text-white sm:text-sm">
                         {title ?? "Panel Admin"}
                     </h1>
 
@@ -212,7 +177,7 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                     {/* Tema terang/gelap */}
                     <ThemeToggle className="h-8 w-8 p-0 flex items-center justify-center" />
 
-                    {/* Lonceng notifikasi (di samping tombol tema) */}
+                    {/* Lonceng notifikasi */}
                     <div className="relative">
                         <button
                             type="button"
@@ -220,13 +185,13 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                                 setNotifOpen((v) => !v);
                                 setMenuOpen(false);
                             }}
-                            className="relative p-2 rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                            className="relative rounded-lg p-2 text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                             aria-label="Notifikasi izin menunggu validasi"
                             aria-expanded={notifOpen}
                         >
                             <FiBell className="h-5 w-5" />
                             {notifCount > 0 && (
-                                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-slate-900">
                                     {notifCount > 9 ? "9+" : notifCount}
                                 </span>
                             )}
@@ -239,39 +204,39 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                                     onClick={() => setNotifOpen(false)}
                                     aria-hidden="true"
                                 />
-                                <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-2 z-20">
-                                    <div className="px-3.5 py-1.5 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
+                                <div className="absolute right-0 z-20 mt-2 w-72 rounded-2xl border border-slate-200 bg-white py-2 shadow-xl dark:border-slate-700 dark:bg-slate-800 sm:w-80">
+                                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-1.5 dark:border-slate-700">
                                         <p className="text-xs font-bold text-slate-800 dark:text-white">
                                             Notifikasi
                                         </p>
-                                        <span className="text-[10px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950 px-2 py-0.5 rounded-full">
+                                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                                             {notifCount} izin menunggu
                                         </span>
                                     </div>
 
-                                    <div className="divide-y divide-slate-100 dark:divide-slate-700 max-h-72 overflow-y-auto">
+                                    <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-700">
                                         {daftarNotif.length === 0 ? (
                                             <p className="px-3.5 py-6 text-center text-[11px] text-slate-400">
                                                 Tidak ada izin yang menunggu validasi.
                                             </p>
                                         ) : (
                                             daftarNotif.map((n) => (
-                                                 <button
+                                                <button
                                                     key={n.id}
                                                     type="button"
                                                     onClick={() => {
                                                         setNotifOpen(false);
                                                         router.visit("/admin/izin");
                                                     }}
-                                                    className="w-full text-left p-3 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
+                                                    className="w-full p-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/50"
                                                 >
-                                                    <p className="text-xs font-bold text-slate-800 dark:text-white leading-tight">
+                                                    <p className="text-xs font-bold leading-tight text-slate-800 dark:text-white">
                                                         {n.nama}
                                                     </p>
-                                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                                                         {n.jenis} · {n.tgl_mulai ?? "-"} s/d {n.tgl_selesai ?? "-"}
                                                     </p>
-                                                    <span className="text-[9px] text-slate-400 mt-1 block">
+                                                    <span className="mt-1 block text-[9px] text-slate-400">
                                                         {n.waktu}
                                                     </span>
                                                 </button>
@@ -279,11 +244,11 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                                         )}
                                     </div>
 
-                                    <div className="px-3.5 pt-2 pb-1 border-t border-slate-100 dark:border-slate-700">
+                                    <div className="border-t border-slate-100 px-3.5 pb-1 pt-2 dark:border-slate-700">
                                         <Link
                                             href="/admin/izin"
                                             onClick={() => setNotifOpen(false)}
-                                            className="text-[11px] font-bold text-blue-800 dark:text-blue-300 hover:underline"
+                                            className="text-[11px] font-bold text-blue-800 hover:underline dark:text-blue-300"
                                         >
                                             Buka Validasi Izin
                                         </Link>
@@ -301,22 +266,22 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                                 setMenuOpen((v) => !v);
                                 setNotifOpen(false);
                             }}
-                            className="flex items-center gap-2 pl-1 pr-1.5 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            className="flex items-center gap-2 rounded-xl py-1 pl-1 pr-1.5 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
                             aria-expanded={menuOpen}
                         >
-                            <span className="h-8 w-8 rounded-full bg-blue-800 text-white font-bold text-xs flex items-center justify-center ring-2 ring-blue-100 dark:ring-blue-900 flex-shrink-0">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-800 text-xs font-bold text-white ring-2 ring-blue-100 dark:ring-blue-900">
                                 {inisial}
                             </span>
-                            <span className="hidden sm:flex flex-col text-left leading-tight">
-                                <span className="text-xs font-bold text-slate-800 dark:text-white max-w-[160px] truncate">
+                            <span className="hidden flex-col text-left leading-tight sm:flex">
+                                <span className="max-w-[160px] truncate text-xs font-bold text-slate-800 dark:text-white">
                                     {nama}
                                 </span>
-                                <span className="text-[10px] text-slate-500 max-w-[160px] truncate">
+                                <span className="max-w-[160px] truncate text-[10px] text-slate-500">
                                     Admin
                                 </span>
                             </span>
                             <FiChevronDown
-                                className={`h-3.5 w-3.5 text-slate-400 flex-shrink-0 transition-transform ${
+                                className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
                                     menuOpen ? "rotate-180" : ""
                                 }`}
                             />
@@ -329,19 +294,19 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                                     onClick={() => setMenuOpen(false)}
                                     aria-hidden="true"
                                 />
-                                <div className="absolute right-0 mt-2 w-52 rounded-2xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-20">
-                                    <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-700">
-                                        <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
+                                <div className="absolute right-0 z-20 mt-2 w-52 rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                                    <div className="border-b border-slate-100 px-3.5 py-2 dark:border-slate-700">
+                                        <p className="truncate text-xs font-bold text-slate-800 dark:text-white">
                                             {nama}
                                         </p>
-                                        <p className="text-[10px] text-slate-500 truncate">
+                                        <p className="truncate text-[10px] text-slate-500">
                                             {auth?.user?.email || "Admin Sekolah"}
                                         </p>
                                     </div>
                                     <Link
                                         href="/admin/profil"
                                         onClick={() => setMenuOpen(false)}
-                                        className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700 hover:text-blue-800 dark:hover:text-white transition-colors"
+                                        className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
                                     >
                                         <FiSettings className="h-3.5 w-3.5 text-slate-400" />
                                         Profil Admin
@@ -349,7 +314,7 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                                     <button
                                         type="button"
                                         onClick={logout}
-                                        className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:hover:bg-rose-950/40"
                                     >
                                         <FiLogOut className="h-3.5 w-3.5" />
                                         Keluar
@@ -360,11 +325,11 @@ export default function AdminLayout({ children, title }: AdminLayoutProps) {
                     </div>
                 </header>
 
-                <main className="flex-1 p-4 sm:p-6 space-y-4 max-w-7xl w-full mx-auto">
-                    <FlashAlert />
+                <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 p-4 sm:p-6">
                     {children}
-                </main>
-            </div>
-        </div>
+                </div>
+                <Toaster position="top-right" richColors />
+            </SidebarInset>
+        </SidebarProvider>
     );
 }

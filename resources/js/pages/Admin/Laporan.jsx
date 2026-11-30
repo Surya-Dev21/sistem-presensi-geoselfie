@@ -10,6 +10,14 @@ import {
     FiXCircle,
 } from "react-icons/fi";
 import AdminLayout from "@/components/admin-layout";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function LaporanIndex({ laporan, statistik, filter = {} }) {
     const [bulan, setBulan] = useState(filter.bulan || String(new Date().getMonth() + 1));
@@ -107,29 +115,37 @@ export default function LaporanIndex({ laporan, statistik, filter = {} }) {
                         </div>
 
                         <div className="sm:col-span-3">
-                            <select
-                                value={bulan}
-                                onChange={(e) => setBulan(e.target.value)}
-                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white"
+                            <Select
+                                value={String(bulan)}
+                                onValueChange={(val) => setBulan(val)}
                             >
-                                {namaBulan.map((b, i) => (
-                                    <option key={b} value={i + 1}>
-                                        {b}
-                                    </option>
-                                ))}
-                            </select>
+                                <SelectTrigger className="h-10 w-full rounded-xl">
+                                    <SelectValue placeholder="Pilih Bulan" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {namaBulan.map((b, i) => (
+                                        <SelectItem key={b} value={String(i + 1)}>
+                                            {b}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         <div className="sm:col-span-2">
-                            <select
-                                value={tahun}
-                                onChange={(e) => setTahun(e.target.value)}
-                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white"
+                            <Select
+                                value={String(tahun)}
+                                onValueChange={(val) => setTahun(val)}
                             >
-                                <option value="2025">2025</option>
-                                <option value="2026">2026</option>
-                                <option value="2027">2027</option>
-                            </select>
+                                <SelectTrigger className="h-10 w-full rounded-xl">
+                                    <SelectValue placeholder="Pilih Tahun" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="2025">2025</SelectItem>
+                                    <SelectItem value="2026">2026</SelectItem>
+                                    <SelectItem value="2027">2027</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         <div className="sm:col-span-2">
@@ -145,8 +161,8 @@ export default function LaporanIndex({ laporan, statistik, filter = {} }) {
 
                 {/* Tabel Laporan Presensi */}
                 <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-xs">
+                    <ScrollArea className="w-full">
+                        <table className="w-full text-left border-collapse text-xs min-w-[640px]">
                             <thead>
                                 <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                     <th className="py-3 px-4">Tanggal</th>
@@ -213,7 +229,7 @@ export default function LaporanIndex({ laporan, statistik, filter = {} }) {
                                 )}
                             </tbody>
                         </table>
-                    </div>
+                    </ScrollArea>
 
                     {/* Pagination */}
                     {laporan.links && laporan.links.length > 3 && (

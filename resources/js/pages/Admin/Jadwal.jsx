@@ -10,9 +10,19 @@ import {
     FiX,
 } from "react-icons/fi";
 import AdminLayout from "@/components/admin-layout";
-import { confirmAction, toastSuccess } from "@/lib/swal";
+import { toastSuccess } from "@/lib/swal";
+import { useConfirm } from "@/components/confirm-provider";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
+    const confirm = useConfirm();
     const [hari, setHari] = useState(filter.hari || "");
     const [cari, setCari] = useState(filter.cari || "");
     const [modalBuka, setModalBuka] = useState(false);
@@ -83,7 +93,7 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
     };
 
     const hapus = async (j) => {
-        const ok = await confirmAction({
+        const ok = await confirm({
             title: "Hapus jadwal pelajaran?",
             text: `${j.mata_pelajaran} kelas ${j.kelas} pada hari ${j.hari} akan dihapus.`,
             confirmText: "Hapus Jadwal",
@@ -136,18 +146,22 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
                             />
                         </div>
 
-                        <select
-                            value={hari}
-                            onChange={(e) => setHari(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white sm:w-44"
+                        <Select
+                            value={hari || "all"}
+                            onValueChange={(val) => setHari(val === "all" ? "" : val)}
                         >
-                            <option value="">Semua Hari</option>
-                            {listHari.map((h) => (
-                                <option key={h} value={h}>
-                                    {h}
-                                </option>
-                            ))}
-                        </select>
+                            <SelectTrigger className="h-10 w-full rounded-xl sm:w-44">
+                                <SelectValue placeholder="Semua Hari" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Semua Hari</SelectItem>
+                                {listHari.map((h) => (
+                                    <SelectItem key={h} value={h}>
+                                        {h}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
 
                         <button
                             type="submit"
@@ -160,8 +174,8 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
 
                 {/* Tabel Jadwal */}
                 <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-xs">
+                    <ScrollArea className="w-full">
+                        <table className="w-full text-left border-collapse text-xs min-w-[560px]">
                             <thead>
                                 <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                     <th className="py-3 px-4">Hari &amp; Jam</th>
@@ -224,7 +238,7 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
                                 )}
                             </tbody>
                         </table>
-                    </div>
+                    </ScrollArea>
 
                     {/* Pagination */}
                     {jadwal.links && jadwal.links.length > 3 && (
@@ -273,18 +287,22 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
                                     Guru Pengajar
                                 </label>
-                                <select
-                                    value={form.data.nip}
-                                    onChange={(e) => form.setData("nip", e.target.value)}
-                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-white"
+                                <Select
+                                    value={form.data.nip || "none"}
+                                    onValueChange={(val) => form.setData("nip", val === "none" ? "" : val)}
                                 >
-                                    <option value="">-- Pilih Guru --</option>
-                                    {daftarGuru.map((g) => (
-                                        <option key={g.nip} value={g.nip}>
-                                            {g.nama_lengkap} (NIP {g.nip})
-                                        </option>
-                                    ))}
-                                </select>
+                                    <SelectTrigger className="h-9 w-full rounded-xl">
+                                        <SelectValue placeholder="-- Pilih Guru --" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">-- Pilih Guru --</SelectItem>
+                                        {daftarGuru.map((g) => (
+                                            <SelectItem key={g.nip} value={g.nip}>
+                                                {g.nama_lengkap} (NIP {g.nip})
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                                 {form.errors.nip && <p className="text-rose-500 text-[10px] mt-0.5">{form.errors.nip}</p>}
                             </div>
 
@@ -293,17 +311,21 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
                                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
                                         Hari Mengajar
                                     </label>
-                                    <select
+                                    <Select
                                         value={form.data.hari}
-                                        onChange={(e) => form.setData("hari", e.target.value)}
-                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-white"
+                                        onValueChange={(val) => form.setData("hari", val)}
                                     >
-                                        {listHari.map((h) => (
-                                            <option key={h} value={h}>
-                                                {h}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        <SelectTrigger className="h-9 w-full rounded-xl">
+                                            <SelectValue placeholder="Pilih Hari" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {listHari.map((h) => (
+                                                <SelectItem key={h} value={h}>
+                                                    {h}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                     {form.errors.hari && <p className="text-rose-500 text-[10px] mt-0.5">{form.errors.hari}</p>}
                                 </div>
 

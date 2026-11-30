@@ -15,7 +15,15 @@ import {
     FiX,
 } from "react-icons/fi";
 import AdminLayout from "@/components/admin-layout";
-import { confirmAction, toastSuccess } from "@/lib/swal";
+import { toastSuccess } from "@/lib/swal";
+import { useConfirm } from "@/components/confirm-provider";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 const INPUT_CLASS =
     "w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-700/30 focus:border-blue-700";
@@ -39,6 +47,7 @@ function JenisKelaminBadge({ nilai }) {
 }
 
 export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
+    const confirm = useConfirm();
     const [cari, setCari] = useState(filter.cari || "");
     const [jk, setJk] = useState(filter.jk || "");
     const [sort, setSort] = useState(filter.sort || "asc");
@@ -119,7 +128,7 @@ export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
     };
 
     const hapus = async (p) => {
-        const ok = await confirmAction({
+        const ok = await confirm({
             title: `Hapus data ${p.nama_lengkap}?`,
             text: `Data guru dengan NIP ${p.nip} beserta seluruh riwayat presensi akan dihapus permanen.`,
             confirmText: "Hapus Guru",
@@ -181,32 +190,39 @@ export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
-                            <select
-                                value={jk}
-                                onChange={(e) => {
-                                    setJk(e.target.value);
-                                    applyFilter({ jk: e.target.value });
+                            <Select
+                                value={jk || "all"}
+                                onValueChange={(value) => {
+                                    const next = value === "all" ? "" : value;
+                                    setJk(next);
+                                    applyFilter({ jk: next });
                                 }}
-                                aria-label="Filter jenis kelamin"
-                                className={`${INPUT_CLASS} sm:w-40`}
                             >
-                                <option value="">Semua Jenis Kelamin</option>
-                                <option value="L">Laki-laki</option>
-                                <option value="P">Perempuan</option>
-                            </select>
+                                <SelectTrigger aria-label="Filter jenis kelamin" className="h-10 w-full rounded-xl sm:w-44">
+                                    <SelectValue placeholder="Semua Jenis Kelamin" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Semua Jenis Kelamin</SelectItem>
+                                    <SelectItem value="L">Laki-laki</SelectItem>
+                                    <SelectItem value="P">Perempuan</SelectItem>
+                                </SelectContent>
+                            </Select>
 
-                            <select
+                            <Select
                                 value={sort}
-                                onChange={(e) => {
-                                    setSort(e.target.value);
-                                    applyFilter({ sort: e.target.value });
+                                onValueChange={(value) => {
+                                    setSort(value);
+                                    applyFilter({ sort: value });
                                 }}
-                                aria-label="Urutkan nama"
-                                className={`${INPUT_CLASS} sm:w-36`}
                             >
-                                <option value="asc">Nama A-Z</option>
-                                <option value="desc">Nama Z-A</option>
-                            </select>
+                                <SelectTrigger aria-label="Urutkan nama" className="h-10 w-full rounded-xl sm:w-36">
+                                    <SelectValue placeholder="Urutkan nama" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="asc">Nama A-Z</SelectItem>
+                                    <SelectItem value="desc">Nama Z-A</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         <div className="flex gap-2">
@@ -492,15 +508,18 @@ export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
                                     <label htmlFor="jenis_kelamin" className={LABEL_CLASS}>
                                         Jenis Kelamin
                                     </label>
-                                    <select
-                                        id="jenis_kelamin"
+                                    <Select
                                         value={form.data.jenis_kelamin}
-                                        onChange={(e) => form.setData("jenis_kelamin", e.target.value)}
-                                        className={INPUT_CLASS}
+                                        onValueChange={(value) => form.setData("jenis_kelamin", value)}
                                     >
-                                        <option value="L">Laki-laki</option>
-                                        <option value="P">Perempuan</option>
-                                    </select>
+                                        <SelectTrigger id="jenis_kelamin" className="h-10 w-full rounded-xl">
+                                            <SelectValue placeholder="Pilih jenis kelamin" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="L">Laki-laki</SelectItem>
+                                            <SelectItem value="P">Perempuan</SelectItem>
+                                        </SelectContent>
+                                    </Select>
                                     {form.errors.jenis_kelamin && (
                                         <p className="text-rose-500 text-xs mt-1">{form.errors.jenis_kelamin}</p>
                                     )}
