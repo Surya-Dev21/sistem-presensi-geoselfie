@@ -10,6 +10,16 @@ import {
 } from 'react-icons/fi';
 import GuruLayout from '@/components/guru-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 
 // ============================================================
 // Palet status (satu sumber kebenaran)
@@ -69,10 +79,10 @@ const fmtJam = (nilai) => (nilai ? `${`${nilai}`.substring(0, 5)} WIB` : null);
 function StatusBadge({ status, withDot = false }) {
     const s = statusStyle(status);
     return (
-        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${s.badge}`}>
+        <Badge variant="outline" className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${s.badge}`}>
             {withDot && <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden="true" />}
             {s.label}
-        </span>
+        </Badge>
     );
 }
 
@@ -162,23 +172,22 @@ export default function RiwayatPresensi({
                     {kartu.map(({ key, status, Icon }) => {
                         const s = STATUS[status];
                         return (
-                            <div
-                                key={key}
-                                className={`bg-white dark:bg-slate-900 rounded-2xl p-3.5 border ${s.card} shadow-xs flex items-center gap-3`}
-                            >
-                                <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg ${s.iconBg}`}>
-                                    <Icon aria-hidden="true" />
-                                </div>
-                                <div className="min-w-0">
-                                    <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
-                                        {s.label}
-                                    </p>
-                                    <p className={`text-lg font-black leading-tight ${s.value}`}>
-                                        {statistik?.[key] ?? 0}{' '}
-                                        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Hari</span>
-                                    </p>
-                                </div>
-                            </div>
+                            <Card key={key} className={`rounded-2xl shadow-none ${s.card}`}>
+                                <CardContent className="flex items-center gap-3 p-3.5">
+                                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg ${s.iconBg}`}>
+                                        <Icon aria-hidden="true" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">
+                                            {s.label}
+                                        </p>
+                                        <p className={`text-lg font-black leading-tight ${s.value}`}>
+                                            {statistik?.[key] ?? 0}{' '}
+                                            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Hari</span>
+                                        </p>
+                                    </div>
+                                </CardContent>
+                            </Card>
                         );
                     })}
                 </div>
@@ -190,46 +199,64 @@ export default function RiwayatPresensi({
                             <label htmlFor="filter-bulan" className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                                 Bulan
                             </label>
-                            <select
-                                id="filter-bulan"
-                                name="bulan"
-                                aria-label="Filter bulan"
-                                value={filter?.bulan ?? ''}
-                                onChange={handleFilterChange}
-                                className={`${selectClass} w-full`}
+                            <Select
+                                value={String(filter?.bulan ?? new Date().getMonth() + 1)}
+                                onValueChange={(val) =>
+                                    router.get('/kalender', { ...filter, bulan: val }, {
+                                        preserveState: true,
+                                        preserveScroll: true,
+                                        replace: true,
+                                    })
+                                }
                             >
-                                {BULAN.map((nama, i) => (
-                                    <option key={nama} value={String(i + 1)}>{nama}</option>
-                                ))}
-                            </select>
+                                <SelectTrigger id="filter-bulan" aria-label="Filter bulan" className="h-9 rounded-xl">
+                                    <SelectValue placeholder="Pilih bulan" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {BULAN.map((nama, i) => (
+                                        <SelectItem key={nama} value={String(i + 1)}>
+                                            {nama}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         <div className="flex-1">
                             <label htmlFor="filter-tahun" className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
                                 Tahun
                             </label>
-                            <select
-                                id="filter-tahun"
-                                name="tahun"
-                                aria-label="Filter tahun"
-                                value={filter?.tahun ?? ''}
-                                onChange={handleFilterChange}
-                                className={`${selectClass} w-full`}
+                            <Select
+                                value={String(filter?.tahun ?? new Date().getFullYear())}
+                                onValueChange={(val) =>
+                                    router.get('/kalender', { ...filter, tahun: val }, {
+                                        preserveState: true,
+                                        preserveScroll: true,
+                                        replace: true,
+                                    })
+                                }
                             >
-                                {TAHUN.map((t) => (
-                                    <option key={t} value={t}>{t}</option>
-                                ))}
-                            </select>
+                                <SelectTrigger id="filter-tahun" aria-label="Filter tahun" className="h-9 rounded-xl">
+                                    <SelectValue placeholder="Pilih tahun" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {TAHUN.map((t) => (
+                                        <SelectItem key={t} value={t}>{t}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
 
-                        <button
+                        <Button
                             type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={resetFilter}
-                            className="h-9 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition inline-flex items-center justify-center gap-1.5"
+                            className="h-9 px-3 rounded-xl text-xs font-bold"
                         >
                             <FiRefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                             Reset
-                        </button>
+                        </Button>
                     </div>
 
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2" aria-live="polite">
@@ -251,7 +278,7 @@ export default function RiwayatPresensi({
                         ) : (
                             <>
                                 {/* DESKTOP: tabel */}
-                                <div className="hidden md:block overflow-x-auto">
+                                <ScrollArea className="hidden md:block w-full">
                                     <table className="w-full text-left border-collapse">
                                         <thead>
                                             <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -289,7 +316,7 @@ export default function RiwayatPresensi({
                                             })}
                                         </tbody>
                                     </table>
-                                </div>
+                                </ScrollArea>
 
                                 {/* MOBILE: kartu */}
                                 <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
