@@ -15,7 +15,13 @@ import {
 import GuruLayout from '@/components/guru-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { confirmAction, toastError, toastSuccess } from '@/lib/swal';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { useConfirm } from '@/components/confirm-provider';
+import { toastError, toastSuccess } from '@/lib/swal';
 
 const STATUS = {
     Menunggu:
@@ -52,6 +58,7 @@ const ALLOWED_EXT = ['jpg', 'jpeg', 'png', 'pdf'];
 
 export default function Izin({ riwayatIzin = [] }) {
     const { notifikasiIzin = [] } = usePage().props;
+    const confirm = useConfirm();
     const [namaFile, setNamaFile] = useState('');
     const errorRef = useRef(null);
 
@@ -123,7 +130,7 @@ export default function Izin({ riwayatIzin = [] }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        const ok = await confirmAction({
+        const ok = await confirm({
             title: 'Kirim pengajuan?',
             text: `Pengajuan ${data.jenis_izin} akan dikirim ke admin untuk divalidasi.`,
             confirmText: 'Kirim sekarang',
@@ -133,7 +140,6 @@ export default function Izin({ riwayatIzin = [] }) {
         post('/izin', {
             preserveScroll: true,
             onSuccess: () => {
-                toastSuccess('Pengajuan berhasil dikirim');
                 reset();
                 setNamaFile('');
             },
@@ -141,7 +147,7 @@ export default function Izin({ riwayatIzin = [] }) {
     };
 
     const handleBatal = async (item) => {
-        const ok = await confirmAction({
+        const ok = await confirm({
             title: 'Batalkan pengajuan?',
             text: 'Pengajuan yang dibatalkan tidak dapat dikembalikan.',
             confirmText: 'Ya, batalkan',
@@ -149,10 +155,7 @@ export default function Izin({ riwayatIzin = [] }) {
         });
         if (!ok) return;
 
-        router.delete(`/izin/${item.id}`, {
-            preserveScroll: true,
-            onSuccess: () => toastSuccess('Pengajuan dibatalkan'),
-        });
+        router.delete(`/izin/${item.id}`, { preserveScroll: true });
     };
 
     const inputClass =
@@ -165,23 +168,20 @@ export default function Izin({ riwayatIzin = [] }) {
             <Head title="Pengajuan Izin - Portal SIPRES Guru" />
 
             <div className="max-w-6xl mx-auto space-y-3.5">
-                {/* HERO */}
-                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-900 via-blue-800 to-blue-900 text-white p-4.5 sm:p-5 shadow-sm border border-blue-800">
-                    <div className="relative z-10 space-y-1">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-semibold bg-white/15 text-blue-100">
+                {/* Header minimalis (tanpa hero banner biru) */}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h2 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
                             Pengajuan Izin &amp; Sakit
-                        </span>
-                        <h2 className="text-base sm:text-lg font-black tracking-tight text-white leading-tight">
-                            Ajukan Izin &amp; Pantau Validasi
                         </h2>
-                        <p className="text-[11px] sm:text-xs text-blue-100 max-w-xl">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                             Kirim permohonan izin/sakit beserta bukti, lalu pantau keputusan admin di sini.
                         </p>
                     </div>
-                    <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white">
-                        <FiClock className="h-3 w-3" aria-hidden="true" />
+                    <Badge variant="secondary" className="w-fit gap-1.5 px-3 py-1 text-xs font-semibold">
+                        <FiClock className="h-3.5 w-3.5" aria-hidden="true" />
                         {jumlahMenunggu} menunggu validasi
-                    </span>
+                    </Badge>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
@@ -197,21 +197,22 @@ export default function Izin({ riwayatIzin = [] }) {
 
                             <CardContent className="p-4 pt-2">
                                 {adaError && (
-                                    <div
-                                        role="alert"
-                                        tabIndex={-1}
+                                    <Alert
                                         ref={errorRef}
-                                        className="mb-3 rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/50 dark:border-rose-900 p-3 outline-none"
+                                        tabIndex={-1}
+                                        variant="destructive"
+                                        className="mb-4 rounded-xl bg-rose-50/80 dark:bg-rose-950/40"
                                     >
-                                        <p className="text-xs font-bold text-rose-700 dark:text-rose-300">
-                                            Periksa kembali isian Anda
-                                        </p>
-                                        <ul className="mt-1 list-disc list-inside text-[11px] text-rose-600 dark:text-rose-300 space-y-0.5">
-                                            {Object.values(errors).map((msg, i) => (
-                                                <li key={i}>{msg}</li>
-                                            ))}
-                                        </ul>
-                                    </div>
+                                        <FiAlertTriangle className="h-4 w-4" />
+                                        <AlertTitle className="text-xs font-bold">Periksa kembali isian Anda</AlertTitle>
+                                        <AlertDescription>
+                                            <ul className="mt-1 list-disc list-inside space-y-0.5 text-xs">
+                                                {Object.values(errors).map((msg, i) => (
+                                                    <li key={i}>{msg}</li>
+                                                ))}
+                                            </ul>
+                                        </AlertDescription>
+                                    </Alert>
                                 )}
 
                                 <form onSubmit={handleSubmit} className="space-y-3.5">
@@ -252,10 +253,10 @@ export default function Izin({ riwayatIzin = [] }) {
                                     {/* Tanggal */}
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
-                                            <label htmlFor="tgl_mulai" className={labelClass}>
+                                            <Label htmlFor="tgl_mulai" className={labelClass}>
                                                 Tanggal Mulai
-                                            </label>
-                                            <input
+                                            </Label>
+                                            <Input
                                                 id="tgl_mulai"
                                                 type="date"
                                                 value={data.tgl_mulai}
@@ -273,10 +274,10 @@ export default function Izin({ riwayatIzin = [] }) {
                                             )}
                                         </div>
                                         <div>
-                                            <label htmlFor="tgl_selesai" className={labelClass}>
+                                            <Label htmlFor="tgl_selesai" className={labelClass}>
                                                 Tanggal Selesai
-                                            </label>
-                                            <input
+                                            </Label>
+                                            <Input
                                                 id="tgl_selesai"
                                                 type="date"
                                                 value={data.tgl_selesai}
@@ -397,8 +398,9 @@ export default function Izin({ riwayatIzin = [] }) {
 
                             <CardContent className="p-4 pt-2 flex-1">
                                 {riwayatIzin.length > 0 ? (
-                                    <div className="space-y-2.5">
-                                        {riwayatIzin.map((item) => {
+                                    <ScrollArea className="max-h-[540px] pr-2">
+                                        <div className="space-y-2.5">
+                                            {riwayatIzin.map((item) => {
                                             const Icon = STATUS_ICON[item.status] ?? FiClock;
                                             const durasiItem = hitungDurasi(item.tgl_mulai, item.tgl_selesai);
 
@@ -435,14 +437,14 @@ export default function Izin({ riwayatIzin = [] }) {
                                                     </p>
 
                                                     {item.catatan_admin && (
-                                                        <div className="rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 p-2.5">
-                                                            <p className="text-[9px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-300">
+                                                        <Alert variant="destructive" className="rounded-xl py-2.5">
+                                                            <AlertTitle className="text-[9px] font-bold uppercase tracking-wider">
                                                                 Catatan admin
-                                                            </p>
-                                                            <p className="text-[11px] text-rose-700 dark:text-rose-200">
+                                                            </AlertTitle>
+                                                            <AlertDescription className="text-[11px]">
                                                                 {item.catatan_admin}
-                                                            </p>
-                                                        </div>
+                                                            </AlertDescription>
+                                                        </Alert>
                                                     )}
 
                                                     <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -462,21 +464,24 @@ export default function Izin({ riwayatIzin = [] }) {
                                                                 </a>
                                                             )}
                                                             {item.status === 'Menunggu' && (
-                                                                <button
+                                                                <Button
                                                                     type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
                                                                     onClick={() => handleBatal(item)}
-                                                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900 px-2 py-1 text-[10px] font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
+                                                                    className="inline-flex items-center gap-1 border-rose-200 text-[10px] font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
                                                                 >
                                                                     <FiXCircle className="h-3 w-3" aria-hidden="true" />
                                                                     Batalkan
-                                                                </button>
+                                                                </Button>
                                                             )}
                                                         </div>
                                                     </div>
                                                 </div>
                                             );
                                         })}
-                                    </div>
+                                        </div>
+                                    </ScrollArea>
                                 ) : (
                                     <div className="h-full flex flex-col items-center justify-center py-12 text-center space-y-2">
                                         <FiAlertTriangle className="h-8 w-8 text-slate-300 dark:text-slate-600" aria-hidden="true" />

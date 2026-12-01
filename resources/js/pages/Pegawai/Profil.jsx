@@ -14,7 +14,14 @@ import {
     FiUser,
 } from 'react-icons/fi';
 import GuruLayout from '@/components/guru-layout';
-import { confirmAction, toastError, toastSuccess } from '@/lib/swal';
+import { toastError, toastSuccess } from '@/lib/swal';
+import { useConfirm } from '@/components/confirm-provider';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 
 const KELAS_INPUT =
     'w-full rounded-xl border bg-white dark:bg-slate-800 text-sm py-2.5 pl-10 pr-3 text-slate-900 dark:text-slate-100 ' +
@@ -26,7 +33,7 @@ const kelasBorder = (err) =>
 function Field({ id, label, hint, error, icon: Icon, children, optional = false }) {
     return (
         <div>
-            <label
+            <Label
                 htmlFor={id}
                 className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5"
             >
@@ -36,7 +43,7 @@ function Field({ id, label, hint, error, icon: Icon, children, optional = false 
                         (opsional)
                     </span>
                 )}
-            </label>
+            </Label>
             <div className="relative">
                 {Icon && (
                     <Icon
@@ -61,7 +68,7 @@ function Field({ id, label, hint, error, icon: Icon, children, optional = false 
 function PasswordInput({ id, value, onChange, placeholder, show, onToggle, error }) {
     return (
         <>
-            <input
+            <Input
                 id={id}
                 type={show ? 'text' : 'password'}
                 value={value}
@@ -86,18 +93,19 @@ function PasswordInput({ id, value, onChange, placeholder, show, onToggle, error
 
 function Kartu({ icon: Icon, judul, deskripsi, children }) {
     return (
-        <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-            <header className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-start gap-2.5">
+        <Card className="rounded-2xl border-slate-200 bg-white shadow-none dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+            <CardHeader className="flex flex-row items-start gap-2.5 px-4 py-3 pb-3">
                 <span className="mt-0.5 h-8 w-8 shrink-0 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-300 flex items-center justify-center">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-slate-800 dark:text-white leading-tight">{judul}</h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{deskripsi}</p>
+                    <CardTitle className="text-sm font-bold text-slate-800 dark:text-white leading-tight">{judul}</CardTitle>
+                    <CardDescription className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{deskripsi}</CardDescription>
                 </div>
-            </header>
-            <div className="p-4">{children}</div>
-        </section>
+            </CardHeader>
+            <Separator />
+            <CardContent className="p-4">{children}</CardContent>
+        </Card>
     );
 }
 
@@ -110,6 +118,7 @@ const inisialDari = (nama) =>
         .join('');
 
 export default function Profil({ pegawai }) {
+    const confirm = useConfirm();
     const awal = {
         nama: pegawai?.nama ?? '',
         nip: pegawai?.nip ?? '',
@@ -152,7 +161,7 @@ export default function Profil({ pegawai }) {
         }
 
         if (payload.nip && payload.nip !== awal.nip) {
-            const ok = await confirmAction({
+            const ok = await confirm({
                 title: 'Ubah NIP?',
                 text: 'Seluruh riwayat presensi, izin, dan jadwal mengajar akan dipindahkan ke NIP baru. Pastikan NIP baru sudah benar.',
                 confirmText: 'Ya, ubah NIP',
@@ -161,20 +170,14 @@ export default function Profil({ pegawai }) {
             if (!ok) return;
         }
 
-        info.transform(() => payload).put('/profil', {
-            preserveScroll: true,
-            onSuccess: () => toastSuccess('Data pribadi berhasil diperbarui'),
-        });
+        info.transform(() => payload).put('/profil', { preserveScroll: true });
     };
 
     const simpanSandi = (e) => {
         e.preventDefault();
         sandi.put('/profil', {
             preserveScroll: true,
-            onSuccess: () => {
-                sandi.reset();
-                toastSuccess('Kata sandi berhasil diperbarui');
-            },
+            onSuccess: () => sandi.reset(),
         });
     };
 
@@ -216,7 +219,6 @@ export default function Profil({ pegawai }) {
                 foto.reset();
                 setFotoPreview(null);
                 setKunciInputFoto((k) => k + 1);
-                toastSuccess('Foto profil berhasil diperbarui');
             },
         });
     };
@@ -226,27 +228,32 @@ export default function Profil({ pegawai }) {
             <Head title="Profil Saya - SIPRES Guru" />
 
             <div className="max-w-5xl mx-auto space-y-4">
-                {/* HEADER */}
-                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-900 via-blue-800 to-blue-900 text-white p-4 sm:p-5 border border-blue-800 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-full overflow-hidden bg-white/15 ring-2 ring-white/30 flex items-center justify-center font-black text-base">
+                {/* HEADER minimalis */}
+                <Card className="rounded-2xl border-slate-200 bg-white shadow-none dark:border-slate-800 dark:bg-slate-900">
+                    <CardContent className="flex items-center gap-3 p-4">
+                        <div className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-full overflow-hidden bg-blue-800 text-white flex items-center justify-center font-black text-base ring-2 ring-blue-100 dark:ring-blue-900">
                             {tampilFoto ? (
                                 <img src={tampilFoto} alt="Foto profil" className="h-full w-full object-cover" />
                             ) : (
                                 inisialDari(namaTampil)
                             )}
                         </div>
-                        <div className="min-w-0">
-                            <p className="text-[9px] font-bold uppercase tracking-widest text-blue-200">
+                        <div className="min-w-0 space-y-1">
+                            <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400">
                                 Profil Pegawai
                             </p>
-                            <h2 className="text-base sm:text-lg font-black leading-tight truncate">{namaTampil}</h2>
-                            <p className="text-[11px] text-blue-100 truncate">
-                                {pegawai?.jabatan || 'Pegawai'} &middot; NIP {info.data.nip || '-'}
-                            </p>
+                            <h2 className="text-base sm:text-lg font-black leading-tight truncate text-slate-900 dark:text-white">{namaTampil}</h2>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge variant="secondary" className="text-[10px] font-semibold">
+                                    {pegawai?.jabatan || 'Pegawai'}
+                                </Badge>
+                                <Badge variant="secondary" className="text-[10px] font-semibold font-mono">
+                                    NIP {info.data.nip || '-'}
+                                </Badge>
+                            </div>
                         </div>
-                    </div>
-                </div>
+                    </CardContent>
+                </Card>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* KOLOM KIRI */}
@@ -292,20 +299,21 @@ export default function Profil({ pegawai }) {
 
                                 {foto.data.foto && (
                                     <div className="flex gap-2">
-                                        <button
+                                        <Button
                                             type="submit"
                                             disabled={foto.processing}
-                                            className="flex-1 h-9 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-[11px] font-bold transition disabled:opacity-60"
+                                            className="flex-1 h-9 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-[11px] font-bold"
                                         >
                                             {foto.processing ? 'Mengunggah...' : 'Simpan Foto'}
-                                        </button>
-                                        <button
+                                        </Button>
+                                        <Button
                                             type="button"
+                                            variant="outline"
                                             onClick={batalFoto}
-                                            className="h-9 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                                            className="h-9 px-3 rounded-xl text-[11px] font-bold"
                                         >
                                             Batal
-                                        </button>
+                                        </Button>
                                     </div>
                                 )}
                             </form>
@@ -360,7 +368,7 @@ export default function Profil({ pegawai }) {
                                     error={info.errors.nip}
                                     hint="Bisa diubah sendiri. Seluruh riwayat presensi & izin akan ikut pindah ke NIP baru."
                                 >
-                                    <input
+                                    <Input
                                         id="nip"
                                         type="text"
                                         inputMode="numeric"
@@ -374,7 +382,7 @@ export default function Profil({ pegawai }) {
                                 </Field>
 
                                 <Field id="nama" label="Nama Lengkap" icon={FiUser} error={info.errors.nama}>
-                                    <input
+                                    <Input
                                         id="nama"
                                         type="text"
                                         value={info.data.nama}
@@ -395,7 +403,7 @@ export default function Profil({ pegawai }) {
                                         optional
                                         hint="Contoh: 081234567890"
                                     >
-                                        <input
+                                        <Input
                                             id="no_hp"
                                             type="tel"
                                             inputMode="tel"
@@ -409,7 +417,7 @@ export default function Profil({ pegawai }) {
                                     </Field>
 
                                     <Field id="email" label="Alamat Email" icon={FiMail} error={info.errors.email}>
-                                        <input
+                                        <Input
                                             id="email"
                                             type="email"
                                             value={info.data.email}
@@ -429,14 +437,14 @@ export default function Profil({ pegawai }) {
                                             ? 'Perubahan belum disimpan.'
                                             : 'Tidak ada perubahan.'}
                                     </p>
-                                    <button
+                                    <Button
                                         type="submit"
                                         disabled={!adaPerubahanInfo || info.processing}
-                                        className="h-10 px-4 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
+                                        className="h-10 px-4 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold"
                                     >
                                         <FiSave className="h-4 w-4" aria-hidden="true" />
                                         {info.processing ? 'Menyimpan...' : 'Simpan Data Pribadi'}
-                                    </button>
+                                    </Button>
                                 </div>
                             </form>
                         </Kartu>
@@ -501,14 +509,14 @@ export default function Profil({ pegawai }) {
                                 </div>
 
                                 <div className="flex justify-end pt-1">
-                                    <button
+                                    <Button
                                         type="submit"
                                         disabled={!adaIsiSandi || sandi.processing}
-                                        className="h-10 px-4 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
+                                        className="h-10 px-4 rounded-xl bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold"
                                     >
                                         <FiCheckCircle className="h-4 w-4" aria-hidden="true" />
                                         {sandi.processing ? 'Menyimpan...' : 'Perbarui Kata Sandi'}
-                                    </button>
+                                    </Button>
                                 </div>
                             </form>
                         </Kartu>
