@@ -6,12 +6,15 @@ use App\Models\Absensi;
 use App\Models\Izin;
 use App\Models\JadwalMengajar;
 use App\Models\Pegawai;
+use App\Exports\LaporanAbsensiExport;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 
 class AdminController extends Controller
 {
@@ -249,6 +252,60 @@ class AdminController extends Controller
                 'cari'  => $cari,
             ],
         ]);
+    }
+
+    // ==========================================
+    // EXPORT LAPORAN ABSENSI (EXCEL / PDF)
+    // ==========================================
+    public function laporanExport(Request $request)
+    {
+        $bulan = $request->input('bulan', date('m'));
+        $tahun = $request->input('tahun', date('Y'));
+        $cari = $request->input('cari');
+        $format = $request->input('format', 'excel');
+
+        $rows = Absensi::with('pegawai:nip,nama_lengkap,jabatan')
+            ->whereMonth('tgl_absen', $bulan)
+            ->whereYear('tgl_absen', $tahun)
+            ->when($cari, function ($q, $cari) {
+                $q->whereHas('pegawai', function ($p) use ($cari) {
+                    $p->where('nama_lengkap', 'like', "%{$cari}%")
+                      ->orWhere('nip', 'like', "%{$cari}%");
+                });
+            })
+            ->orderBy('tgl_absen', 'desc')
+            ->orderBy('nip')
+            ->get();
+
+        $statistik = [
+            'total_hadir' => Absensi::whereMonth('tgl_absen', $bulan)->whereYear('tgl_absen', $tahun)->where('status', 'Hadir')->count(),
+            'total_izin'  => Absensi::whereMonth('tgl_absen', $bulan)->whereYear('tgl_absen', $tahun)->where('status', 'Izin')->count(),
+            'total_sakit' => Absensi::whereMonth('tgl_absen', $bulan)->whereYear('tgl_absen', $tahun)->where('status', 'Sakit')->count(),
+            'total_alpa'  => Absensi::whereMonth('tgl_absen', $bulan)->whereYear('tgl_absen', $tahun)->where('status', 'Alpa')->count(),
+        ];
+
+        $namaBulan = [
+            1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+        ];
+        $periode = ($namaBulan[(int) $bulan] ?? $bulan) . ' ' . $tahun;
+        $namaFile = 'laporan-absensi-' . str_pad((int) $bulan, 2, '0', STR_PAD_LEFT) . '-' . $tahun;
+
+        if ($format === 'pdf') {
+            $pdf = Pdf::loadView('pdf.laporan-absensi', [
+                'rows' => $rows,
+                'statistik' => $statistik,
+                'periode' => $periode,
+                'cari' => $cari,
+            ])->setPaper('a4', 'landscape');
+
+            return $pdf->download($namaFile . '.pdf');
+        }
+
+        return Excel::download(
+            new LaporanAbsensiExport($rows),
+            $namaFile . '.xlsx'
+        );
     }
 
     // ==========================================

@@ -18,21 +18,29 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+
+const NAMA_BULAN = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
 
 export default function LaporanIndex({ laporan, statistik, filter = {} }) {
     const [bulan, setBulan] = useState(filter.bulan || String(new Date().getMonth() + 1));
     const [tahun, setTahun] = useState(filter.tahun || String(new Date().getFullYear()));
     const [cari, setCari] = useState(filter.cari || "");
 
+    const cetakLaporan = (format) => {
+        const params = new URLSearchParams({ bulan, tahun, cari, format });
+        window.open(`/admin/laporan/export?${params.toString()}`, "_blank");
+    };
+
     const terapkanFilter = (e) => {
         e?.preventDefault();
         router.get("/admin/laporan", { bulan, tahun, cari }, { preserveState: true, replace: true });
     };
 
-    const namaBulan = [
-        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-        "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-    ];
+    const namaBulan = NAMA_BULAN;
 
     return (
         <AdminLayout title="Laporan Absensi Guru">
@@ -47,6 +55,31 @@ export default function LaporanIndex({ laporan, statistik, filter = {} }) {
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                         Pantau riwayat kehadiran, waktu masuk &amp; pulang, serta titik GPS guru sekolah.
                     </p>
+                </div>
+
+                {/* Cetak Laporan */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        Unduh laporan periode ini sesuai filter &amp; pencarian yang aktif.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-9 rounded-xl border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                            onClick={() => cetakLaporan("excel")}
+                        >
+                            Cetak Excel (.xlsx)
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-9 rounded-xl border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950"
+                            onClick={() => cetakLaporan("pdf")}
+                        >
+                            Cetak PDF
+                        </Button>
+                    </div>
                 </div>
 
                 {/* Ringkasan Statistik Bulan Ini */}
