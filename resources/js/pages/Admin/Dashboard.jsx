@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Head, Link, router } from "@inertiajs/react";
 import {
     FiAlertCircle,
@@ -8,53 +8,223 @@ import {
     FiCheckCircle,
     FiClock,
     FiFileText,
+    FiInbox,
+    FiLoader,
     FiUsers,
 } from "react-icons/fi";
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    XAxis,
-    YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import AdminLayout from "@/components/admin-layout";
 import {
     ChartContainer,
     ChartTooltip,
     ChartTooltipContent,
 } from "@/components/ui/chart";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
+/* -------------------------------------------------------------------------- */
+/*  Konfigurasi                                                               */
+/* -------------------------------------------------------------------------- */
+
+// Warna chart disamakan dengan warna badge status agar konsisten secara visual.
 const chartConfig = {
-    hadir: {
-        label: "Hadir",
-        color: "#1e40af",
+    hadir: { label: "Hadir", color: "#10b981" },
+    izin: { label: "Izin", color: "#3b82f6" },
+    sakit: { label: "Sakit", color: "#f43f5e" },
+};
+
+const SERIES = [
+    { key: "hadir", label: "Hadir" },
+    { key: "izin", label: "Izin" },
+    { key: "sakit", label: "Sakit" },
+];
+
+const STATUS_STYLE = {
+    Hadir: {
+        badge: "bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/20",
+        dot: "bg-emerald-500",
     },
-    izin: {
-        label: "Izin",
-        color: "#60a5fa",
+    Izin: {
+        badge: "bg-blue-50 text-blue-700 ring-blue-600/15 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-400/20",
+        dot: "bg-blue-500",
     },
-    sakit: {
-        label: "Sakit",
-        color: "#f43f5e",
+    Sakit: {
+        badge: "bg-rose-50 text-rose-700 ring-rose-600/15 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-400/20",
+        dot: "bg-rose-500",
+    },
+    Alpa: {
+        badge: "bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-400/20",
+        dot: "bg-slate-400",
     },
 };
 
-const WARNA_STATUS = {
-    Hadir: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
-    Izin: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800",
-    Sakit: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
-    Alpa: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+const TONE = {
+    blue: "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300",
+    emerald:
+        "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
+    sky: "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
+    rose: "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
 };
 
-function LegendDot({ warna, label }) {
+const OPSI_PERIODE = [
+    { value: "mingguan", label: "Mingguan" },
+    { value: "bulanan", label: "Bulanan" },
+    { value: "tahunan", label: "Tahunan" },
+];
+
+const JUDUL_CHART = {
+    mingguan: "Presensi 7 Hari Terakhir",
+    bulanan: "Presensi Bulan Ini",
+    tahunan: "Presensi Tahun Ini",
+};
+
+const FOCUS_RING =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950";
+
+const CARD =
+    "bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800";
+
+/* -------------------------------------------------------------------------- */
+/*  Helper                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function sapaan() {
+    const jam =
+        Number(
+            new Intl.DateTimeFormat("en-GB", {
+                hour: "2-digit",
+                hour12: false,
+                timeZone: "Asia/Jakarta",
+            }).format(new Date())
+        ) % 24;
+    if (jam < 11) return "Selamat pagi";
+    if (jam < 15) return "Selamat siang";
+    if (jam < 18) return "Selamat sore";
+    return "Selamat malam";
+}
+
+function inisial(nama = "") {
     return (
-        <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: warna }} />
+        nama
+            .split(" ")
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((kata) => kata[0])
+            .join("")
+            .toUpperCase() || "?"
+    );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Komponen kecil                                                            */
+/* -------------------------------------------------------------------------- */
+
+function StatCard({ label, value, hint, icon: Icon, tone, href, highlight, children }) {
+    const kelas = `group relative block ${CARD} p-4 transition ${
+        href
+            ? `motion-safe:hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:hover:border-slate-700 ${FOCUS_RING}`
+            : ""
+    } ${highlight ? "ring-1 ring-rose-300/70 dark:ring-rose-500/40" : ""}`;
+
+    const isi = (
+        <div className="flex items-start gap-3">
+            <span
+                className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${TONE[tone]}`}
+            >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {label}
+                </p>
+                <p className="mt-0.5 text-2xl font-extrabold tabular-nums tracking-tight text-slate-900 dark:text-white">
+                    {value}
+                </p>
+                {hint && (
+                    <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                        {hint}
+                    </p>
+                )}
+                {children}
+            </div>
+            {href && (
+                <FiArrowRight
+                    className="h-4 w-4 flex-shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-slate-600"
+                    aria-hidden="true"
+                />
+            )}
+        </div>
+    );
+
+    return href ? (
+        <Link href={href} className={kelas}>
+            {isi}
+        </Link>
+    ) : (
+        <div className={kelas}>{isi}</div>
+    );
+}
+
+function LegendToggle({ warna, label, total, aktif, onClick }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-pressed={aktif}
+            title={aktif ? `Sembunyikan ${label}` : `Tampilkan ${label}`}
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition ${FOCUS_RING} ${
+                aktif
+                    ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    : "border-dashed border-slate-300 bg-transparent text-slate-400 line-through dark:border-slate-700 dark:text-slate-500"
+            }`}
+        >
+            <span
+                className="h-2 w-2 rounded-full"
+                style={{ background: aktif ? warna : "#94a3b8" }}
+            />
             {label}
+            <span className="tabular-nums font-bold text-slate-900 dark:text-white">
+                {total}
+            </span>
+        </button>
+    );
+}
+
+function StatusBadge({ status }) {
+    const gaya = STATUS_STYLE[status] ?? STATUS_STYLE.Alpa;
+    return (
+        <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${gaya.badge}`}
+        >
+            <span className={`h-1.5 w-1.5 rounded-full ${gaya.dot}`} />
+            {status}
         </span>
     );
 }
+
+function Avatar({ nama }) {
+    return (
+        <span
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            aria-hidden="true"
+        >
+            {inisial(nama)}
+        </span>
+    );
+}
+
+function EmptyState({ icon: Icon, children }) {
+    return (
+        <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{children}</p>
+        </div>
+    );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Halaman                                                                   */
+/* -------------------------------------------------------------------------- */
 
 export default function Dashboard({
     totalPegawai = 0,
@@ -66,6 +236,9 @@ export default function Dashboard({
     trenPresensi = [],
     periode = "mingguan",
 }) {
+    const [memuat, setMemuat] = useState(false);
+    const [tampil, setTampil] = useState({ hadir: true, izin: true, sakit: true });
+
     const tanggalHariIni = new Date().toLocaleDateString("id-ID", {
         weekday: "long",
         day: "numeric",
@@ -74,266 +247,446 @@ export default function Dashboard({
         timeZone: "Asia/Jakarta",
     });
 
-    const stats = [
-        { label: "Total Guru", value: totalPegawai, icon: FiUsers, color: "text-blue-800 dark:text-blue-300" },
-        { label: "Hadir Hari Ini", value: `${hadirHariIni} (${persentaseHadir}%)`, icon: FiCheckCircle, color: "text-emerald-700 dark:text-emerald-400" },
-        { label: "Izin / Sakit", value: izinHariIni, icon: FiClock, color: "text-blue-700 dark:text-blue-300" },
-        { label: "Menunggu Validasi", value: pendingIzin, icon: FiAlertCircle, color: "text-rose-600 dark:text-rose-400" },
-    ];
-
-    const quickActions = [
-        { href: "/admin/pegawai", icon: FiUsers, label: "Kelola Data Guru" },
-        { href: "/admin/izin", icon: FiFileText, label: "Validasi Izin" },
-        { href: "/admin/laporan", icon: FiBarChart2, label: "Laporan Absensi" },
-        { href: "/admin/jadwal", icon: FiCalendar, label: "Jadwal Pelajaran" },
-    ];
-
-    const adaDataChart = trenPresensi.some(
-        (d) => d.hadir + d.izin + d.sakit + d.alpa > 0
+    const totalPerSeri = useMemo(
+        () =>
+            trenPresensi.reduce(
+                (acc, d) => ({
+                    hadir: acc.hadir + (d.hadir || 0),
+                    izin: acc.izin + (d.izin || 0),
+                    sakit: acc.sakit + (d.sakit || 0),
+                }),
+                { hadir: 0, izin: 0, sakit: 0 }
+            ),
+        [trenPresensi]
     );
 
-    const opsiPeriode = [
-        { value: "mingguan", label: "Mingguan" },
-        { value: "bulanan", label: "Bulanan" },
-        { value: "tahunan", label: "Tahunan" },
-    ];
+    const adaDataChart = trenPresensi.some(
+        (d) => (d.hadir || 0) + (d.izin || 0) + (d.sakit || 0) + (d.alpa || 0) > 0
+    );
 
-    const judulChart = {
-        mingguan: "Presensi 7 Hari Terakhir",
-        bulanan: "Presensi Bulan Ini",
-        tahunan: "Presensi Tahun Ini",
-    }[periode] ?? "Presensi 7 Hari Terakhir";
-
+    const persen = Math.min(100, Math.max(0, Number(persentaseHadir) || 0));
+    const judulChart = JUDUL_CHART[periode] ?? JUDUL_CHART.mingguan;
     const subjudulChart =
         periode === "tahunan"
             ? "Jumlah catatan presensi guru per bulan."
             : "Jumlah catatan presensi guru per hari.";
+    const ukuranBar = periode === "bulanan" ? 12 : 20;
+
+    const quickActions = [
+        {
+            href: "/admin/pegawai",
+            icon: FiUsers,
+            label: "Kelola Data Guru",
+            desc: "Tambah dan ubah data guru",
+        },
+        {
+            href: "/admin/izin",
+            icon: FiFileText,
+            label: "Validasi Izin",
+            desc: "Tinjau pengajuan izin",
+            badge: pendingIzin,
+        },
+        {
+            href: "/admin/laporan",
+            icon: FiBarChart2,
+            label: "Laporan Absensi",
+            desc: "Rekap kehadiran guru",
+        },
+        {
+            href: "/admin/jadwal",
+            icon: FiCalendar,
+            label: "Jadwal Pelajaran",
+            desc: "Atur jadwal mengajar",
+        },
+    ];
 
     const gantiPeriode = (nilai) => {
-        if (nilai === periode) return;
+        if (nilai === periode || memuat) return;
         router.get(
             "/admin/dashboard",
             { periode: nilai },
-            { preserveState: true, preserveScroll: true, only: ["trenPresensi", "periode"] }
+            {
+                preserveState: true,
+                preserveScroll: true,
+                only: ["trenPresensi", "periode"],
+                onStart: () => setMemuat(true),
+                onFinish: () => setMemuat(false),
+            }
         );
+    };
+
+    const toggleSeri = (key) => {
+        setTampil((prev) => {
+            const next = { ...prev, [key]: !prev[key] };
+            // Minimal satu seri harus tetap tampil.
+            return Object.values(next).some(Boolean) ? next : prev;
+        });
     };
 
     return (
         <AdminLayout title="Dashboard Admin">
             <Head title="Dashboard Admin - SIPRES Guru" />
 
-            <div className="space-y-5">
-                {/* Sapaan (tanpa kartu biru) */}
-                <div className="space-y-1">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                        {tanggalHariIni}
-                    </p>
-                    <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                        Selamat datang kembali, Admin Sekolah!
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Ringkasan kehadiran guru dan aktivitas sekolah hari ini.
-                    </p>
-                </div>
+            <div className="mx-auto max-w-7xl space-y-6">
+                {/* Header */}
+                <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div className="space-y-1">
+                        <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            {tanggalHariIni}
+                        </p>
+                        <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+                            {sapaan()}, Admin Sekolah!
+                        </h2>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                            Ringkasan kehadiran guru dan aktivitas sekolah hari ini.
+                        </p>
+                    </div>
+
+                    {pendingIzin > 0 && (
+                        <Link
+                            href="/admin/izin"
+                            className={`inline-flex items-center justify-center gap-2 self-start rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 sm:self-auto ${FOCUS_RING}`}
+                        >
+                            <FiAlertCircle className="h-4 w-4" aria-hidden="true" />
+                            {pendingIzin} izin menunggu validasi
+                            <FiArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                    )}
+                </header>
 
                 {/* Statistik */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {stats.map(({ label, value, icon: Icon, color }) => (
+                <section
+                    aria-label="Ringkasan statistik"
+                    className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+                >
+                    <StatCard
+                        label="Total Guru"
+                        value={totalPegawai}
+                        hint="Lihat data guru"
+                        icon={FiUsers}
+                        tone="blue"
+                        href="/admin/pegawai"
+                    />
+                    <StatCard
+                        label="Hadir Hari Ini"
+                        value={hadirHariIni}
+                        hint={`${persen}% dari ${totalPegawai} guru`}
+                        icon={FiCheckCircle}
+                        tone="emerald"
+                    >
                         <div
-                            key={label}
-                            className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3"
+                            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                            role="progressbar"
+                            aria-valuenow={persen}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label="Persentase kehadiran guru hari ini"
                         >
-                            <span className={`h-10 w-10 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center ${color}`}>
-                                <Icon className="h-5 w-5" aria-hidden="true" />
-                            </span>
-                            <div className="min-w-0">
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                    {label}
-                                </p>
-                                <p className="text-xl font-black mt-0.5 text-slate-800 dark:text-white">
-                                    {value}
-                                </p>
-                            </div>
+                            <div
+                                className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+                                style={{ width: `${persen}%` }}
+                            />
                         </div>
-                    ))}
-                </div>
+                    </StatCard>
+                    <StatCard
+                        label="Izin / Sakit"
+                        value={izinHariIni}
+                        hint="Tercatat hari ini"
+                        icon={FiClock}
+                        tone="sky"
+                    />
+                    <StatCard
+                        label="Menunggu Validasi"
+                        value={pendingIzin}
+                        hint={
+                            pendingIzin > 0
+                                ? "Perlu ditinjau sekarang"
+                                : "Semua sudah divalidasi"
+                        }
+                        icon={FiAlertCircle}
+                        tone="rose"
+                        href="/admin/izin"
+                        highlight={pendingIzin > 0}
+                    />
+                </section>
 
                 {/* Chart presensi */}
-                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                <section className={`${CARD} p-4 sm:p-6`} aria-labelledby="judul-chart">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
-                            <h3 className="text-sm font-bold text-slate-800 dark:text-white">
+                            <h3
+                                id="judul-chart"
+                                className="text-base font-bold text-slate-900 dark:text-white"
+                            >
                                 {judulChart}
                             </h3>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                                 {subjudulChart}
                             </p>
                         </div>
 
-                        {/* Filter Periode */}
                         <div
-                            className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1"
-                            role="tablist"
-                            aria-label="Pilih Periode Statistik"
+                            className="inline-flex self-start rounded-xl bg-slate-100 p-1 dark:bg-slate-800"
+                            role="group"
+                            aria-label="Pilih periode statistik"
                         >
-                            {opsiPeriode.map((o) => (
-                                <button
-                                    key={o.value}
-                                    type="button"
-                                    onClick={() => gantiPeriode(o.value)}
-                                    aria-pressed={periode === o.value}
-                                    className={`h-7 px-3 rounded-lg text-xs font-bold transition ${
-                                        periode === o.value
-                                            ? "bg-white dark:bg-slate-700 text-blue-800 dark:text-white shadow-xs"
-                                            : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                                    }`}
-                                >
-                                    {o.label}
-                                </button>
-                            ))}
+                            {OPSI_PERIODE.map((o) => {
+                                const aktif = periode === o.value;
+                                return (
+                                    <button
+                                        key={o.value}
+                                        type="button"
+                                        onClick={() => gantiPeriode(o.value)}
+                                        aria-pressed={aktif}
+                                        disabled={memuat}
+                                        className={`h-8 rounded-lg px-3.5 text-xs font-semibold transition disabled:cursor-wait ${FOCUS_RING} ${
+                                            aktif
+                                                ? "bg-white text-blue-700 shadow-sm dark:bg-slate-700 dark:text-white"
+                                                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                                        }`}
+                                    >
+                                        {o.label}
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
 
-                    <div className="mt-3 flex items-center gap-3 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                        <LegendDot warna="#1e40af" label="Hadir" />
-                        <LegendDot warna="#60a5fa" label="Izin" />
-                        <LegendDot warna="#f43f5e" label="Sakit" />
+                    {/* Legend interaktif: klik untuk sembunyikan / tampilkan seri */}
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                        {SERIES.map((s) => (
+                            <LegendToggle
+                                key={s.key}
+                                warna={chartConfig[s.key].color}
+                                label={s.label}
+                                total={totalPerSeri[s.key]}
+                                aktif={tampil[s.key]}
+                                onClick={() => toggleSeri(s.key)}
+                            />
+                        ))}
+                        {memuat && (
+                            <span
+                                className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400"
+                                role="status"
+                            >
+                                <FiLoader className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                Memuat data…
+                            </span>
+                        )}
                     </div>
 
-                    <ChartContainer config={chartConfig} className="h-64 w-full mt-2">
-                        <BarChart
-                            data={trenPresensi}
-                            margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
-                        >
-                            <CartesianGrid
-                                strokeDasharray="3 3"
-                                vertical={false}
-                            />
-                            <XAxis
-                                dataKey="label"
-                                tickLine={false}
-                                axisLine={false}
-                                interval={periode === "bulanan" ? 4 : 0}
-                                tickMargin={8}
-                            />
-                            <YAxis
-                                allowDecimals={false}
-                                tickLine={false}
-                                axisLine={false}
-                                width={30}
-                            />
-                            <ChartTooltip
-                                cursor={false}
-                                content={<ChartTooltipContent indicator="dot" />}
-                            />
-                            <Bar dataKey="hadir" fill="var(--color-hadir)" radius={[4, 4, 0, 0]} maxBarSize={periode === "bulanan" ? 12 : 18} />
-                            <Bar dataKey="izin" fill="var(--color-izin)" radius={[4, 4, 0, 0]} maxBarSize={periode === "bulanan" ? 12 : 18} />
-                            <Bar dataKey="sakit" fill="var(--color-sakit)" radius={[4, 4, 0, 0]} maxBarSize={periode === "bulanan" ? 12 : 18} />
-                        </BarChart>
-                    </ChartContainer>
+                    <div
+                        className={`relative mt-3 transition-opacity ${
+                            memuat ? "opacity-50" : "opacity-100"
+                        }`}
+                        aria-busy={memuat}
+                    >
+                        <ChartContainer config={chartConfig} className="h-64 w-full sm:h-72">
+                            <BarChart
+                                data={trenPresensi}
+                                margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
+                                barGap={2}
+                            >
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                <XAxis
+                                    dataKey="label"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    interval={
+                                        periode === "bulanan"
+                                            ? 4
+                                            : periode === "tahunan"
+                                              ? "preserveStartEnd"
+                                              : 0
+                                    }
+                                    tickMargin={8}
+                                    tick={{ fontSize: 11 }}
+                                />
+                                <YAxis
+                                    allowDecimals={false}
+                                    tickLine={false}
+                                    axisLine={false}
+                                    width={30}
+                                    tick={{ fontSize: 11 }}
+                                />
+                                <ChartTooltip
+                                    cursor={{ fill: "rgba(148,163,184,0.12)" }}
+                                    content={<ChartTooltipContent indicator="dot" />}
+                                />
+                                {SERIES.map(
+                                    (s) =>
+                                        tampil[s.key] && (
+                                            <Bar
+                                                key={s.key}
+                                                dataKey={s.key}
+                                                fill={`var(--color-${s.key})`}
+                                                radius={[4, 4, 0, 0]}
+                                                maxBarSize={ukuranBar}
+                                            />
+                                        )
+                                )}
+                            </BarChart>
+                        </ChartContainer>
 
-                    {!adaDataChart && (
-                        <p className="text-center text-[11px] text-slate-400 mt-2">
-                            Belum ada data presensi pada periode ini.
-                        </p>
-                    )}
+                        {!adaDataChart && !memuat && (
+                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                                <div className="rounded-xl bg-white/90 px-4 py-2 text-xs text-slate-500 shadow-sm backdrop-blur dark:bg-slate-900/90 dark:text-slate-400">
+                                    Belum ada data presensi pada periode ini.
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </section>
 
                 {/* Menu pengelolaan */}
-                <div>
-                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                <section aria-labelledby="judul-menu">
+                    <h3
+                        id="judul-menu"
+                        className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                    >
                         Menu Pengelolaan
                     </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {quickActions.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                                <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    className="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl hover:border-blue-400 hover:shadow-sm transition flex items-center justify-between gap-3"
-                                >
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        <span className="h-8 w-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center group-hover:bg-blue-800 group-hover:text-white transition">
-                                            <Icon className="h-4 w-4" aria-hidden="true" />
-                                        </span>
-                                        <p className="text-xs font-bold text-slate-800 dark:text-white truncate">
-                                            {item.label}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        {quickActions.map(({ href, icon: Icon, label, desc, badge }) => (
+                            <Link
+                                key={href}
+                                href={href}
+                                className={`group flex items-center justify-between gap-3 ${CARD} p-4 transition motion-safe:hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:hover:border-blue-700 ${FOCUS_RING}`}
+                            >
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <span className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-blue-700 group-hover:text-white dark:bg-slate-800 dark:text-slate-300">
+                                        <Icon className="h-5 w-5" aria-hidden="true" />
+                                        {badge > 0 && (
+                                            <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                                                {badge}
+                                            </span>
+                                        )}
+                                    </span>
+                                    <div className="min-w-0">
+                                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                            {label}
+                                        </p>
+                                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                            {desc}
                                         </p>
                                     </div>
-                                    <FiArrowRight className="h-4 w-4 text-slate-300 group-hover:text-blue-600 transition flex-shrink-0" />
-                                </Link>
-                            );
-                        })}
+                                </div>
+                                <FiArrowRight
+                                    className="h-4 w-4 flex-shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-blue-600 dark:text-slate-600"
+                                    aria-hidden="true"
+                                />
+                            </Link>
+                        ))}
                     </div>
-                </div>
+                </section>
 
                 {/* Presensi hari ini */}
-                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                    <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                <section className={`${CARD} overflow-hidden`} aria-labelledby="judul-presensi">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:px-6">
                         <div>
-                            <h3 className="text-sm font-bold text-slate-800 dark:text-white">
+                            <h3
+                                id="judul-presensi"
+                                className="text-base font-bold text-slate-900 dark:text-white"
+                            >
                                 Presensi Terkini Hari Ini
                             </h3>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                                 5 presensi guru terakhir yang masuk.
                             </p>
                         </div>
                         <Link
                             href="/admin/laporan"
-                            className="text-xs font-bold text-blue-800 dark:text-blue-300 hover:underline inline-flex items-center gap-1 flex-shrink-0"
+                            className={`inline-flex flex-shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/50 ${FOCUS_RING}`}
                         >
-                            Lihat Laporan <FiArrowRight className="h-3 w-3" />
+                            Lihat Laporan
+                            <FiArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
                     </div>
 
-                    <ScrollArea className="w-full">
-                        <table className="w-full text-left border-collapse text-xs min-w-[540px]">
-                            <thead>
-                                <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                    <th className="py-2.5 px-4">Nama Guru</th>
-                                    <th className="py-2.5 px-4">NIP</th>
-                                    <th className="py-2.5 px-4">Masuk</th>
-                                    <th className="py-2.5 px-4">Pulang</th>
-                                    <th className="py-2.5 px-4">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {presensiHariIni.length > 0 ? (
-                                    presensiHariIni.map((row) => (
-                                        <tr key={row.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                                            <td className="py-3 px-4 font-bold text-slate-800 dark:text-white">
-                                                {row.nama}
-                                            </td>
-                                            <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400">
+                    {presensiHariIni.length === 0 ? (
+                        <EmptyState icon={FiInbox}>
+                            Belum ada presensi yang tercatat untuk hari ini.
+                        </EmptyState>
+                    ) : (
+                        <>
+                            {/* Tampilan kartu untuk layar kecil */}
+                            <ul className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+                                {presensiHariIni.map((row) => (
+                                    <li key={row.id} className="flex items-start gap-3 p-4">
+                                        <Avatar nama={row.nama} />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                                    {row.nama}
+                                                </p>
+                                                <StatusBadge status={row.status} />
+                                            </div>
+                                            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                                                 {row.nip}
-                                            </td>
-                                            <td className="py-3 px-4 font-mono font-semibold text-slate-600 dark:text-slate-300">
-                                                {row.jam_masuk ? `${row.jam_masuk} WIB` : "-"}
-                                            </td>
-                                            <td className="py-3 px-4 font-mono font-semibold text-slate-600 dark:text-slate-300">
-                                                {row.jam_keluar ? `${row.jam_keluar} WIB` : "-"}
-                                            </td>
-                                            <td className="py-3 px-4">
-                                                <span
-                                                    className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${WARNA_STATUS[row.status] ?? WARNA_STATUS.Alpa
-                                                        }`}
-                                                >
-                                                    {row.status}
+                                            </p>
+                                            <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                                Masuk{" "}
+                                                <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
+                                                    {row.jam_masuk ? `${row.jam_masuk} WIB` : "-"}
                                                 </span>
-                                            </td>
+                                                <span className="mx-2 text-slate-300 dark:text-slate-600">
+                                                    •
+                                                </span>
+                                                Pulang{" "}
+                                                <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
+                                                    {row.jam_keluar ? `${row.jam_keluar} WIB` : "-"}
+                                                </span>
+                                            </p>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            {/* Tabel untuk layar medium ke atas */}
+                            <div className="hidden overflow-x-auto md:block">
+                                <table className="w-full border-collapse text-left text-sm">
+                                    <thead>
+                                        <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+                                            <th scope="col" className="px-6 py-3">Nama Guru</th>
+                                            <th scope="col" className="px-4 py-3">NIP</th>
+                                            <th scope="col" className="px-4 py-3">Masuk</th>
+                                            <th scope="col" className="px-4 py-3">Pulang</th>
+                                            <th scope="col" className="px-6 py-3">Status</th>
                                         </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td colSpan={5} className="py-6 text-center text-slate-400 text-xs">
-                                            Belum ada presensi yang tercatat untuk hari ini.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </ScrollArea>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                        {presensiHariIni.map((row) => (
+                                            <tr
+                                                key={row.id}
+                                                className="transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                                            >
+                                                <td className="px-6 py-3">
+                                                    <div className="flex items-center gap-3">
+                                                        <Avatar nama={row.nama} />
+                                                        <span className="font-semibold text-slate-900 dark:text-white">
+                                                            {row.nama}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">
+                                                    {row.nip}
+                                                </td>
+                                                <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                                    {row.jam_masuk ? `${row.jam_masuk} WIB` : "-"}
+                                                </td>
+                                                <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                                    {row.jam_keluar ? `${row.jam_keluar} WIB` : "-"}
+                                                </td>
+                                                <td className="px-6 py-3">
+                                                    <StatusBadge status={row.status} />
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
+                    )}
                 </section>
             </div>
         </AdminLayout>
