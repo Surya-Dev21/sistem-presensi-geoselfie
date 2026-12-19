@@ -57,16 +57,8 @@ interface GuruLayoutProps {
 type JK = "L" | "P";
 
 function sapaan(nama?: string, jk?: JK): string {
-    if (!nama) return "Bapak/Ibu Guru";
-    if (jk === "P") return `Ibu ${nama}`;
-    if (jk === "L" && !/(?:ibu|bu |nia|leni|wati|fitri|tri)/i.test(nama)) {
-        return `Bapak ${nama}`;
-    }
-
-    const isPerempuan =
-        /(?:ibu|bu |nia|leni|wati|fitri|tri|siti|ayu|nur|dewi|rahma|putri|mega)/i.test(nama) ||
-        /(?:a|i|ni|wi|tri|ty|tya|na|ma|lia|fia|zia|syah)$/i.test(nama.trim());
-    return `${isPerempuan ? "Ibu" : "Bapak"} ${nama}`;
+    if (!nama) return "Guru";
+    return nama;
 }
 
 function initials(nama?: string): string {

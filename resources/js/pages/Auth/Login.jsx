@@ -113,7 +113,7 @@ export default function Login({ status }) {
                 variants={containerVariants}
                 initial="hidden"
                 animate="show"
-                className="relative hidden min-h-screen flex-col justify-between overflow-hidden bg-linear-to-br from-blue-950 via-blue-900 to-blue-800 p-10 xl:p-12 lg:flex"
+                className="relative hidden h-screen flex-col justify-between overflow-hidden bg-linear-to-br from-blue-950 via-blue-900 to-blue-800 p-6 xl:p-8 lg:flex"
             >
                 {/* Dekorasi lingkaran halus */}
                 <div
@@ -133,40 +133,44 @@ export default function Login({ status }) {
                     <img
                         src={SCHOOL_LOGO}
                         alt={`Logo ${SCHOOL_NAME}`}
-                        width="56"
-                        height="56"
-                        className="h-14 w-14 object-contain drop-shadow-md transition-transform duration-300 hover:scale-105"
+                        width="48"
+                        height="48"
+                        className="h-12 w-12 object-contain drop-shadow-md transition-transform duration-300 hover:scale-105"
                     />
                     <div>
-                        <p className="text-lg font-bold tracking-wide text-white drop-shadow-md">
+                        <p className="text-base font-bold tracking-wide text-white drop-shadow-md">
                             SIPRES GURU
                         </p>
-                        <p className="text-xs font-medium text-blue-100 drop-shadow-md">
+                        <p className="text-[11px] font-medium text-blue-100 drop-shadow-md">
                             {SCHOOL_NAME}
                         </p>
                     </div>
                 </motion.div>
 
-                {/* Ilustrasi Animasi Guru Indonesia Mengajar */}
+                {/* Ilustrasi Foto Guru & Presensi SIPRES */}
                 <motion.div
                     variants={itemVariants}
-                    className="relative z-10 my-auto py-4"
+                    className="relative z-10 my-auto flex max-h-[340px] xl:max-h-[380px] justify-center py-2"
                 >
-                    <TeacherTeachingAnimation />
+                    <img
+                        src="/images/guru.png"
+                        alt="Ilustrasi Guru dan Sistem Presensi SIPRES"
+                        className="max-h-full w-auto object-contain drop-shadow-2xl rounded-2xl"
+                    />
                 </motion.div>
 
                 {/* Slogan Sekolah */}
                 <motion.div
                     variants={itemVariants}
-                    className="relative z-10 max-w-xl space-y-2.5"
+                    className="relative z-10 max-w-xl space-y-2"
                 >
-                    <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-white drop-shadow-lg xl:text-4xl">
-                        Membangun Disiplin,{" "}
-                        <span className="text-blue-300">
+                    <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-lg xl:text-3xl">
+                        <span className="block">Membangun Disiplin,</span>
+                        <span className="block text-blue-300">
                             Mencerdaskan Bangsa.
                         </span>
                     </h2>
-                    <p className="max-w-lg text-sm font-medium leading-relaxed text-blue-100/90">
+                    <p className="max-w-lg text-xs font-medium leading-relaxed text-blue-100/90 xl:text-sm">
                         Sistem manajemen kehadiran guru terpadu untuk mendukung
                         produktivitas dan kualitas pendidikan di {SCHOOL_NAME}.
                     </p>
@@ -174,7 +178,7 @@ export default function Login({ status }) {
             </motion.section>
 
             {/* Panel form login (menggunakan Card shadcn/ui) */}
-            <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-5 py-10 sm:px-8">
+            <main className="flex h-screen overflow-y-auto flex-col items-center justify-center bg-slate-50 px-5 py-6 sm:px-8">
                 <motion.div
                     variants={containerVariants}
                     initial="hidden"
@@ -205,11 +209,11 @@ export default function Login({ status }) {
 
                     <motion.div variants={itemVariants}>
                         <Card className="w-full rounded-2xl border-slate-200/80 bg-white shadow-xl shadow-slate-200/60">
-                            <CardHeader className="space-y-1.5 pb-5">
+                            <CardHeader className="items-center space-y-1.5 pb-5 text-center">
                                 <CardTitle className="text-2xl font-extrabold tracking-tight text-slate-900">
                                     Selamat Datang Kembali
                                 </CardTitle>
-                                <CardDescription className="text-sm text-slate-500">
+                                <CardDescription className="max-w-sm text-sm text-slate-500">
                                     Silakan masuk menggunakan NIP atau email yang
                                     sudah terdaftar.
                                 </CardDescription>
