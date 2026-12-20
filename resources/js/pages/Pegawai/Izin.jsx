@@ -1,13 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
     FiAlertTriangle,
     FiCalendar,
     FiCheckCircle,
     FiClock,
+    FiEye,
     FiFileText,
+    FiInbox,
+    FiLoader,
     FiPaperclip,
     FiSend,
+    FiThermometer,
     FiUploadCloud,
     FiX,
     FiXCircle,
@@ -16,7 +21,6 @@ import GuruLayout from '@/components/guru-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -38,6 +42,27 @@ const STATUS_ICON = {
     Ditolak: FiXCircle,
 };
 
+// Aksen visual per status (garis kiri kartu riwayat + titik filter)
+const STATUS_META = {
+    Menunggu: {
+        bar: 'border-l-slate-300 dark:border-l-slate-600',
+        dot: 'bg-slate-400',
+        iconBg: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+    },
+    Disetujui: {
+        bar: 'border-l-emerald-500',
+        dot: 'bg-emerald-500',
+        iconBg: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+    },
+    Ditolak: {
+        bar: 'border-l-rose-500',
+        dot: 'bg-rose-500',
+        iconBg: 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
+    },
+};
+
+const FILTER_STATUS = ['Semua', 'Menunggu', 'Disetujui', 'Ditolak'];
+
 const fmtTanggal = (nilai) => {
     if (!nilai) return '-';
     const d = new Date(`${nilai}`.substring(0, 10) + 'T00:00:00');
@@ -56,11 +81,23 @@ const hitungDurasi = (mulai, selesai) => {
 const MAX_FILE = 2048; // KB
 const ALLOWED_EXT = ['jpg', 'jpeg', 'png', 'pdf'];
 
+const fmtUkuran = (bytes) => {
+    if (bytes == null) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
 export default function Izin({ riwayatIzin = [] }) {
     const { notifikasiIzin = [] } = usePage().props;
     const confirm = useConfirm();
+    const shouldReduceMotion = useReducedMotion();
     const [namaFile, setNamaFile] = useState('');
+    const [previewUrl, setPreviewUrl] = useState(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const [statusFilter, setStatusFilter] = useState('Semua');
     const errorRef = useRef(null);
+    const previewRef = useRef(null);
 
     const { data, setData, post, processing, errors, reset } = useForm({
         jenis_izin: 'Izin',
@@ -78,8 +115,46 @@ export default function Izin({ riwayatIzin = [] }) {
     }, []);
 
     const durasi = hitungDurasi(data.tgl_mulai, data.tgl_selesai);
-    const jumlahMenunggu = riwayatIzin.filter((i) => i.status === 'Menunggu').length;
     const adaError = Object.keys(errors).length > 0;
+
+    const statistik = useMemo(
+        () => ({
+            Menunggu: riwayatIzin.filter((i) => i.status === 'Menunggu').length,
+            Disetujui: riwayatIzin.filter((i) => i.status === 'Disetujui').length,
+            Ditolak: riwayatIzin.filter((i) => i.status === 'Ditolak').length,
+        }),
+        [riwayatIzin],
+    );
+    const jumlahMenunggu = statistik.Menunggu;
+    const riwayatTampil =
+        statusFilter === 'Semua'
+            ? riwayatIzin
+            : riwayatIzin.filter((i) => i.status === statusFilter);
+
+    // Animasi halus, dinonaktifkan bila pengguna meminta reduced motion
+    const containerVariants = {
+        hidden: { opacity: 0 },
+        show: {
+            opacity: 1,
+            transition: { staggerChildren: shouldReduceMotion ? 0 : 0.06 },
+        },
+    };
+    const itemVariants = {
+        hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 10 },
+        show: {
+            opacity: 1,
+            y: 0,
+            transition: { duration: shouldReduceMotion ? 0.15 : 0.3 },
+        },
+    };
+
+    // Bersihkan object URL preview saat komponen dilepas
+    useEffect(
+        () => () => {
+            if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+        },
+        [],
+    );
 
     // Fokuskan ringkasan error saat validasi server gagal
     useEffect(() => {
@@ -101,30 +176,47 @@ export default function Izin({ riwayatIzin = [] }) {
         });
     }, [notifikasiIzin]);
 
-    const handleFileChange = (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+    const pasangPreview = (url) => {
+        if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+        previewRef.current = url;
+        setPreviewUrl(url);
+    };
 
+    const prosesFile = (file) => {
         const ext = file.name.split('.').pop()?.toLowerCase();
         if (!ALLOWED_EXT.includes(ext)) {
             toastError('Format file harus JPG, PNG, atau PDF.');
-            e.target.value = '';
-            return;
+            return false;
         }
 
         if (file.size > MAX_FILE * 1024) {
             toastError('Ukuran file maksimal 2 MB.');
-            e.target.value = '';
-            return;
+            return false;
         }
 
-        setNamaFile(`${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
+        setNamaFile(`${file.name} (${fmtUkuran(file.size)})`);
         setData('dokumen', file);
+        pasangPreview(file.type.startsWith('image/') ? URL.createObjectURL(file) : null);
+        return true;
+    };
+
+    const handleFileChange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (!prosesFile(file)) e.target.value = '';
+    };
+
+    const handleDrop = (e) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) prosesFile(file);
     };
 
     const hapusFile = () => {
         setNamaFile('');
         setData('dokumen', null);
+        pasangPreview(null);
     };
 
     const handleSubmit = async (e) => {
@@ -142,6 +234,7 @@ export default function Izin({ riwayatIzin = [] }) {
             onSuccess: () => {
                 reset();
                 setNamaFile('');
+                pasangPreview(null);
             },
         });
     };
@@ -167,32 +260,87 @@ export default function Izin({ riwayatIzin = [] }) {
         <GuruLayout title="Pengajuan Izin">
             <Head title="Pengajuan Izin - Portal SIPRES Guru" />
 
-            <div className="max-w-6xl mx-auto space-y-3.5">
-                {/* Header minimalis (tanpa hero banner biru) */}
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <motion.div
+                variants={containerVariants}
+                initial="hidden"
+                animate="show"
+                className="mx-auto max-w-6xl space-y-4 pb-6"
+            >
+                {/* HERO HEADER */}
+                <motion.header
+                    variants={itemVariants}
+                    className="flex flex-col gap-4 rounded-2xl bg-gradient-to-r from-blue-950 via-blue-800 to-indigo-900 px-5 py-5 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between"
+                >
                     <div>
-                        <h2 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
+                        <h1 className="text-xl font-black tracking-tight sm:text-2xl">
                             Pengajuan Izin &amp; Sakit
-                        </h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        </h1>
+                        <p className="mt-1 text-xs text-blue-100 sm:text-sm">
                             Kirim permohonan izin/sakit beserta bukti, lalu pantau keputusan admin di sini.
                         </p>
                     </div>
-                    <Badge variant="secondary" className="w-fit gap-1.5 px-3 py-1 text-xs font-semibold">
-                        <FiClock className="h-3.5 w-3.5" aria-hidden="true" />
-                        {jumlahMenunggu} menunggu validasi
-                    </Badge>
-                </div>
+                    <div className="w-full rounded-xl bg-white/10 p-3.5 backdrop-blur-sm sm:w-56">
+                        <div className="flex items-center justify-between gap-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                                Menunggu validasi
+                            </p>
+                            <FiClock className="h-4 w-4 text-blue-100" aria-hidden="true" />
+                        </div>
+                        <p className="mt-1 text-2xl font-black tabular-nums" aria-live="polite">
+                            {jumlahMenunggu}
+                            <span className="ml-1 text-xs font-medium text-blue-100">pengajuan</span>
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-blue-100">
+                            {riwayatIzin.length} total pengajuan terakhir
+                        </p>
+                    </div>
+                </motion.header>
+
+                {/* RINGKASAN STATUS */}
+                <section
+                    aria-label="Ringkasan status pengajuan"
+                    className="grid grid-cols-3 gap-2 sm:gap-3"
+                >
+                    {['Menunggu', 'Disetujui', 'Ditolak'].map((status) => {
+                        const Icon = STATUS_ICON[status];
+                        const meta = STATUS_META[status];
+                        return (
+                            <motion.div
+                                key={status}
+                                variants={itemVariants}
+                                className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:gap-3.5 sm:p-4"
+                            >
+                                <div
+                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11 ${meta.iconBg}`}
+                                >
+                                    <Icon aria-hidden="true" className="h-4 w-4 sm:h-5 sm:w-5" />
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="truncate text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px]">
+                                        {status}
+                                    </p>
+                                    <p className="mt-0.5 text-lg font-black tabular-nums text-slate-800 dark:text-slate-100 sm:text-xl">
+                                        {statistik[status]}
+                                    </p>
+                                </div>
+                            </motion.div>
+                        );
+                    })}
+                </section>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
                     {/* ================= FORM ================= */}
-                    <div className="lg:col-span-7">
+                    <motion.div variants={itemVariants} className="lg:col-span-7">
                         <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
                             <CardHeader className="p-4 pb-2">
                                 <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                                     <FiFileText className="text-blue-700 dark:text-blue-300" aria-hidden="true" />
                                     Formulir Permohonan
                                 </CardTitle>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Lengkapi data di bawah ini. Kolom bertanda{' '}
+                                    <span className="font-bold text-rose-500" aria-hidden="true">*</span> wajib diisi.
+                                </p>
                             </CardHeader>
 
                             <CardContent className="p-4 pt-2">
@@ -218,30 +366,52 @@ export default function Izin({ riwayatIzin = [] }) {
                                 <form onSubmit={handleSubmit} className="space-y-3.5">
                                     {/* Jenis */}
                                     <div>
-                                        <span className={labelClass}>Jenis Permohonan</span>
+                                        <span className={labelClass}>
+                                            Jenis Permohonan <span className="text-rose-500" aria-hidden="true">*</span>
+                                        </span>
                                         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Jenis permohonan">
-                                            {['Izin', 'Sakit'].map((j) => (
-                                                <label
-                                                    key={j}
-                                                    className={`flex items-center gap-2 rounded-xl border p-3 cursor-pointer transition ${
-                                                        data.jenis_izin === j
-                                                            ? 'border-blue-800 bg-blue-50 dark:bg-blue-950/40 dark:border-blue-700'
-                                                            : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-                                                    }`}
-                                                >
-                                                    <input
-                                                        type="radio"
-                                                        name="jenis_izin"
-                                                        value={j}
-                                                        checked={data.jenis_izin === j}
-                                                        onChange={() => setData('jenis_izin', j)}
-                                                        className="accent-blue-800"
-                                                    />
-                                                    <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                                                        {j}
-                                                    </span>
-                                                </label>
-                                            ))}
+                                            {[
+                                                { value: 'Izin', Icon: FiFileText, desc: 'Keperluan pribadi' },
+                                                { value: 'Sakit', Icon: FiThermometer, desc: 'Dengan bukti medis' },
+                                            ].map(({ value, Icon, desc }) => {
+                                                const aktif = data.jenis_izin === value;
+                                                return (
+                                                    <label
+                                                        key={value}
+                                                        className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 transition focus-within:ring-2 focus-within:ring-blue-300 dark:focus-within:ring-blue-800 ${
+                                                            aktif
+                                                                ? 'border-blue-800 bg-blue-50 dark:bg-blue-950/40 dark:border-blue-700'
+                                                                : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                                                        }`}
+                                                    >
+                                                        <input
+                                                            type="radio"
+                                                            name="jenis_izin"
+                                                            value={value}
+                                                            checked={aktif}
+                                                            onChange={() => setData('jenis_izin', value)}
+                                                            className="sr-only"
+                                                        />
+                                                        <span
+                                                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                                                                aktif
+                                                                    ? 'bg-blue-800 text-white dark:bg-blue-700'
+                                                                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                                                            }`}
+                                                        >
+                                                            <Icon className="h-4 w-4" aria-hidden="true" />
+                                                        </span>
+                                                        <span className="min-w-0">
+                                                            <span className="block text-sm font-bold text-slate-800 dark:text-slate-100">
+                                                                {value}
+                                                            </span>
+                                                            <span className="block truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                                                {desc}
+                                                            </span>
+                                                        </span>
+                                                    </label>
+                                                );
+                                            })}
                                         </div>
                                         {errors.jenis_izin && (
                                             <p id="err-jenis_izin" className="text-xs text-rose-500 mt-1">
@@ -251,10 +421,10 @@ export default function Izin({ riwayatIzin = [] }) {
                                     </div>
 
                                     {/* Tanggal */}
-                                    <div className="grid grid-cols-2 gap-3">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         <div>
                                             <Label htmlFor="tgl_mulai" className={labelClass}>
-                                                Tanggal Mulai
+                                                Tanggal Mulai <span className="text-rose-500" aria-hidden="true">*</span>
                                             </Label>
                                             <Input
                                                 id="tgl_mulai"
@@ -275,7 +445,7 @@ export default function Izin({ riwayatIzin = [] }) {
                                         </div>
                                         <div>
                                             <Label htmlFor="tgl_selesai" className={labelClass}>
-                                                Tanggal Selesai
+                                                Tanggal Selesai <span className="text-rose-500" aria-hidden="true">*</span>
                                             </Label>
                                             <Input
                                                 id="tgl_selesai"
@@ -297,16 +467,20 @@ export default function Izin({ riwayatIzin = [] }) {
                                     </div>
 
                                     {durasi > 0 && (
-                                        <p className="text-[11px] font-semibold text-blue-800 dark:text-blue-300 inline-flex items-center gap-1">
+                                        <div
+                                            className="flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-300"
+                                            aria-live="polite"
+                                        >
                                             <FiCalendar className="h-3.5 w-3.5" aria-hidden="true" />
-                                            Durasi: {durasi} hari
-                                        </p>
+                                            Durasi pengajuan:
+                                            <span className="font-black">{durasi} hari</span>
+                                        </div>
                                     )}
 
                                     {/* Alasan */}
                                     <div>
                                         <label htmlFor="alasan" className={labelClass}>
-                                            Keterangan / Alasan
+                                            Keterangan / Alasan <span className="text-rose-500" aria-hidden="true">*</span>
                                         </label>
                                         <textarea
                                             id="alasan"
@@ -328,7 +502,13 @@ export default function Izin({ riwayatIzin = [] }) {
                                             ) : (
                                                 <span />
                                             )}
-                                            <span className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums">
+                                            <span
+                                                className={`text-[10px] tabular-nums ${
+                                                    data.alasan.length >= 480
+                                                        ? 'font-bold text-rose-500'
+                                                        : 'text-slate-400 dark:text-slate-500'
+                                                }`}
+                                            >
                                                 {data.alasan.length}/500
                                             </span>
                                         </div>
@@ -338,31 +518,75 @@ export default function Izin({ riwayatIzin = [] }) {
                                     <div>
                                         <span className={labelClass}>Bukti Dokumen (Opsional)</span>
                                         {namaFile ? (
-                                            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
-                                                <span className="min-w-0 flex items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                                                    <FiPaperclip className="h-4 w-4 text-blue-700 dark:text-blue-300 shrink-0" aria-hidden="true" />
-                                                    <span className="truncate">{namaFile}</span>
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={hapusFile}
-                                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
-                                                    aria-label="Hapus file bukti"
-                                                >
-                                                    <FiX className="h-4 w-4" />
-                                                </button>
+                                            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                                                {previewUrl ? (
+                                                    <img
+                                                        src={previewUrl}
+                                                        alt="Pratinjau bukti yang diunggah"
+                                                        className="max-h-52 w-full bg-slate-100 object-contain dark:bg-slate-800"
+                                                    />
+                                                ) : (
+                                                    <div className="flex items-center justify-center bg-slate-50 py-6 dark:bg-slate-800/50">
+                                                        <FiFileText className="h-8 w-8 text-slate-400" aria-hidden="true" />
+                                                    </div>
+                                                )}
+                                                <div className="flex items-center justify-between gap-2 bg-slate-50 p-3 dark:bg-slate-800/50">
+                                                    <span className="flex min-w-0 items-center gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        <FiPaperclip className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+                                                        <span className="shrink-0 rounded-full bg-slate-200 px-1.5 text-[9px] font-bold uppercase text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                                                            {data.dokumen?.name?.split('.').pop() ?? 'FILE'}
+                                                        </span>
+                                                        <span className="truncate">{namaFile}</span>
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={hapusFile}
+                                                        className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+                                                        aria-label="Hapus file bukti"
+                                                    >
+                                                        <FiX className="h-4 w-4" />
+                                                    </button>
+                                                </div>
                                             </div>
                                         ) : (
-                                            <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-4 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition">
-                                                <FiUploadCloud className="text-slate-400 text-2xl mb-1" aria-hidden="true" />
-                                                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium text-center">
-                                                    Pilih foto surat atau PDF (maks. 2 MB)
+                                            <label
+                                                onDragOver={(e) => {
+                                                    e.preventDefault();
+                                                    setIsDragging(true);
+                                                }}
+                                                onDragLeave={(e) => {
+                                                    if (!e.currentTarget.contains(e.relatedTarget)) {
+                                                        setIsDragging(false);
+                                                    }
+                                                }}
+                                                onDrop={handleDrop}
+                                                className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition focus-within:ring-2 focus-within:ring-blue-300 dark:focus-within:ring-blue-800 ${
+                                                    isDragging
+                                                        ? 'border-blue-700 bg-blue-50 dark:border-blue-500 dark:bg-blue-950/40'
+                                                        : 'border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'
+                                                }`}
+                                            >
+                                                <FiUploadCloud
+                                                    className={`mb-1.5 text-2xl ${
+                                                        isDragging
+                                                            ? 'text-blue-700 dark:text-blue-300'
+                                                            : 'text-slate-400'
+                                                    }`}
+                                                    aria-hidden="true"
+                                                />
+                                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                                    {isDragging
+                                                        ? 'Lepaskan file di sini'
+                                                        : 'Tarik & lepas file, atau klik untuk memilih'}
+                                                </span>
+                                                <span className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
+                                                    JPG, PNG, atau PDF · maksimal 2 MB
                                                 </span>
                                                 <input
                                                     type="file"
                                                     accept="image/jpeg,image/png,application/pdf"
                                                     onChange={handleFileChange}
-                                                    className="hidden"
+                                                    className="sr-only"
                                                 />
                                             </label>
                                         )}
@@ -376,115 +600,87 @@ export default function Izin({ riwayatIzin = [] }) {
                                     <Button
                                         type="submit"
                                         disabled={processing}
+                                        aria-busy={processing}
                                         className="w-full h-11 bg-blue-800 hover:bg-blue-900 text-white font-bold rounded-xl text-sm shadow-xs transition flex justify-center items-center gap-2 disabled:opacity-60"
                                     >
-                                        <FiSend className="h-4 w-4" aria-hidden="true" />
+                                        {processing ? (
+                                            <FiLoader className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                        ) : (
+                                            <FiSend className="h-4 w-4" aria-hidden="true" />
+                                        )}
                                         <span>{processing ? 'Mengirim...' : 'Kirim Permohonan'}</span>
                                     </Button>
                                 </form>
                             </CardContent>
                         </Card>
-                    </div>
+                    </motion.div>
 
                     {/* ================= RIWAYAT ================= */}
-                    <div className="lg:col-span-5">
+                    <motion.div variants={itemVariants} className="lg:col-span-5">
                         <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col h-full">
-                            <CardHeader className="p-4 pb-2">
-                                <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                                    <FiClock className="text-blue-700 dark:text-blue-300" aria-hidden="true" />
-                                    Riwayat Pengajuan
-                                </CardTitle>
+                            <CardHeader className="space-y-2.5 p-4 pb-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                        <FiClock className="text-blue-700 dark:text-blue-300" aria-hidden="true" />
+                                        Riwayat Pengajuan
+                                    </CardTitle>
+                                    <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                                        {riwayatIzin.length} terakhir
+                                    </span>
+                                </div>
+
+                                {riwayatIzin.length > 0 && (
+                                    <div
+                                        role="group"
+                                        aria-label="Filter status pengajuan"
+                                        className="flex flex-wrap gap-1.5"
+                                    >
+                                        {FILTER_STATUS.map((nama) => {
+                                            const jumlah =
+                                                nama === 'Semua'
+                                                    ? riwayatIzin.length
+                                                    : statistik[nama] ?? 0;
+                                            const aktif = statusFilter === nama;
+
+                                            return (
+                                                <button
+                                                    key={nama}
+                                                    type="button"
+                                                    aria-pressed={aktif}
+                                                    onClick={() => setStatusFilter(nama)}
+                                                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 ${
+                                                        aktif
+                                                            ? 'border-blue-800 bg-blue-800 text-white'
+                                                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                                                    }`}
+                                                >
+                                                    {nama !== 'Semua' && (
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className={`h-1.5 w-1.5 rounded-full ${STATUS_META[nama].dot}`}
+                                                        />
+                                                    )}
+                                                    {nama}
+                                                    <span
+                                                        className={`tabular-nums ${
+                                                            aktif ? 'text-blue-100' : 'text-slate-400'
+                                                        }`}
+                                                    >
+                                                        {jumlah}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
                             </CardHeader>
 
                             <CardContent className="p-4 pt-2 flex-1">
-                                {riwayatIzin.length > 0 ? (
-                                    <ScrollArea className="max-h-[540px] pr-2">
-                                        <div className="space-y-2.5">
-                                            {riwayatIzin.map((item) => {
-                                            const Icon = STATUS_ICON[item.status] ?? FiClock;
-                                            const durasiItem = hitungDurasi(item.tgl_mulai, item.tgl_selesai);
-
-                                            return (
-                                                <div
-                                                    key={item.id}
-                                                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-3 space-y-2"
-                                                >
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                                                            <FiFileText className="h-3.5 w-3.5 text-blue-700 dark:text-blue-300" aria-hidden="true" />
-                                                            {item.jenis_izin}
-                                                        </span>
-                                                        <span
-                                                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                                                STATUS[item.status] ?? STATUS.Menunggu
-                                                            }`}
-                                                        >
-                                                            <Icon className="h-3 w-3" aria-hidden="true" />
-                                                            {item.status}
-                                                        </span>
-                                                    </div>
-
-                                                    <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5">
-                                                        <FiCalendar className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                                                        {fmtTanggal(item.tgl_mulai)} &ndash; {fmtTanggal(item.tgl_selesai)}
-                                                        {durasiItem > 0 && (
-                                                            <span className="text-slate-400">({durasiItem} hari)</span>
-                                                        )}
-                                                    </p>
-
-                                                    <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">
-                                                        {item.alasan}
-                                                    </p>
-
-                                                    {item.catatan_admin && (
-                                                        <Alert variant="destructive" className="rounded-xl py-2.5">
-                                                            <AlertTitle className="text-[9px] font-bold uppercase tracking-wider">
-                                                                Catatan admin
-                                                            </AlertTitle>
-                                                            <AlertDescription className="text-[11px]">
-                                                                {item.catatan_admin}
-                                                            </AlertDescription>
-                                                        </Alert>
-                                                    )}
-
-                                                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                                                        <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                                                            {item.diajukan ? `Diajukan ${item.diajukan}` : ''}
-                                                        </span>
-
-                                                        <div className="flex items-center gap-2">
-                                                            {item.bukti_url && (
-                                                                <a
-                                                                    href={item.bukti_url}
-                                                                    target="_blank"
-                                                                    rel="noopener noreferrer"
-                                                                    className="text-[10px] font-bold text-blue-700 dark:text-blue-300 hover:underline"
-                                                                >
-                                                                    Lihat bukti
-                                                                </a>
-                                                            )}
-                                                            {item.status === 'Menunggu' && (
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    onClick={() => handleBatal(item)}
-                                                                    className="inline-flex items-center gap-1 border-rose-200 text-[10px] font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
-                                                                >
-                                                                    <FiXCircle className="h-3 w-3" aria-hidden="true" />
-                                                                    Batalkan
-                                                                </Button>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                        </div>
-                                    </ScrollArea>
-                                ) : (
+                                {riwayatIzin.length === 0 ? (
                                     <div className="h-full flex flex-col items-center justify-center py-12 text-center space-y-2">
-                                        <FiAlertTriangle className="h-8 w-8 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+                                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
+                                            <FiInbox className="h-5 w-5" aria-hidden="true" />
+                                        </div>
                                         <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                                             Belum ada pengajuan.
                                         </p>
@@ -492,12 +688,116 @@ export default function Izin({ riwayatIzin = [] }) {
                                             Ajukan izin atau sakit lewat formulir.
                                         </p>
                                     </div>
+                                ) : riwayatTampil.length === 0 ? (
+                                    <div className="flex h-full flex-col items-center justify-center py-12 text-center">
+                                        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
+                                            <FiInbox className="h-5 w-5" aria-hidden="true" />
+                                        </div>
+                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                            Tidak ada pengajuan berstatus {statusFilter}.
+                                        </p>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => setStatusFilter('Semua')}
+                                            className="mt-3 h-8 rounded-xl px-3 text-[11px] font-bold"
+                                        >
+                                            Tampilkan semua
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <ScrollArea className="max-h-[540px] pr-2">
+                                        <div className="space-y-2.5">
+                                            {riwayatTampil.map((item) => {
+                                                const Icon = STATUS_ICON[item.status] ?? FiClock;
+                                                const meta = STATUS_META[item.status] ?? STATUS_META.Menunggu;
+                                                const durasiItem = hitungDurasi(item.tgl_mulai, item.tgl_selesai);
+
+                                                return (
+                                                    <div
+                                                        key={item.id}
+                                                        className={`space-y-2 rounded-xl border border-l-4 border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/40 ${meta.bar}`}
+                                                    >
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                                                                <FiFileText className="h-3.5 w-3.5 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+                                                                {item.jenis_izin}
+                                                            </span>
+                                                            <span
+                                                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                                                    STATUS[item.status] ?? STATUS.Menunggu
+                                                                }`}
+                                                            >
+                                                                <Icon className="h-3 w-3" aria-hidden="true" />
+                                                                {item.status}
+                                                            </span>
+                                                        </div>
+
+                                                        <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                                                            <FiCalendar className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                                                            {fmtTanggal(item.tgl_mulai)} &ndash; {fmtTanggal(item.tgl_selesai)}
+                                                            {durasiItem > 0 && (
+                                                                <span className="text-slate-400">({durasiItem} hari)</span>
+                                                            )}
+                                                        </p>
+
+                                                        <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">
+                                                            {item.alasan}
+                                                        </p>
+
+                                                        {item.catatan_admin && (
+                                                            <Alert variant="destructive" className="rounded-xl py-2.5">
+                                                                <AlertTitle className="text-[9px] font-bold uppercase tracking-wider">
+                                                                    Catatan admin
+                                                                </AlertTitle>
+                                                                <AlertDescription className="text-[11px]">
+                                                                    {item.catatan_admin}
+                                                                </AlertDescription>
+                                                            </Alert>
+                                                        )}
+
+                                                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                                                            <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                                                {item.diajukan ? `Diajukan ${item.diajukan}` : ''}
+                                                            </span>
+
+                                                            <div className="flex items-center gap-1.5">
+                                                                {item.bukti_url && (
+                                                                    <a
+                                                                        href={item.bukti_url}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2 py-1 text-[10px] font-bold text-blue-700 transition hover:bg-blue-50 dark:border-blue-900 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-blue-950/40"
+                                                                    >
+                                                                        <FiEye className="h-3 w-3" aria-hidden="true" />
+                                                                        Lihat bukti
+                                                                    </a>
+                                                                )}
+                                                                {item.status === 'Menunggu' && (
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        onClick={() => handleBatal(item)}
+                                                                        className="inline-flex items-center gap-1 border-rose-200 text-[10px] font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
+                                                                    >
+                                                                        <FiXCircle className="h-3 w-3" aria-hidden="true" />
+                                                                        Batalkan
+                                                                    </Button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </ScrollArea>
                                 )}
                             </CardContent>
                         </Card>
-                    </div>
+                    </motion.div>
                 </div>
-            </div>
+            </motion.div>
         </GuruLayout>
     );
 }
