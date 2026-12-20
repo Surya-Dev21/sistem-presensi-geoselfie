@@ -14,7 +14,7 @@ import {
     FiUser,
     FiXCircle,
 } from "react-icons/fi";
-import { ConfirmProvider, useConfirm } from "@/components/confirm-provider";
+import { useConfirm } from "@/components/confirm-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -72,11 +72,7 @@ function initials(nama?: string): string {
 }
 
 export default function GuruLayout(props: GuruLayoutProps) {
-    return (
-        <ConfirmProvider>
-            <GuruLayoutShell {...props} />
-        </ConfirmProvider>
-    );
+    return <GuruLayoutShell {...props} />;
 }
 
 function GuruLayoutShell({ children, title }: GuruLayoutProps) {

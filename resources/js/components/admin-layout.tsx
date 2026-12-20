@@ -16,7 +16,7 @@ import {
     FiUsers,
 } from "react-icons/fi";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { ConfirmProvider, useConfirm } from "@/components/confirm-provider";
+import { useConfirm } from "@/components/confirm-provider";
 import { Toaster } from "@/components/ui/sonner";
 import {
     Sidebar,
@@ -137,11 +137,9 @@ function useScrolled(threshold = 4) {
 
 export default function AdminLayout(props: AdminLayoutProps) {
     return (
-        <ConfirmProvider>
-            <SidebarProvider style={SIDEBAR_THEME}>
-                <AdminLayoutShell {...props} />
-            </SidebarProvider>
-        </ConfirmProvider>
+        <SidebarProvider style={SIDEBAR_THEME}>
+            <AdminLayoutShell {...props} />
+        </SidebarProvider>
     );
 }
 

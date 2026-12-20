@@ -29,7 +29,7 @@ function adminUji(): Admin
     ]);
 }
 
-function izinUji(Pegawai $pegawai, string $statusApproval = 'pending'): Izin
+function izinUji(Pegawai $pegawai, string $statusApproval = 'pending', string $status = 'izin'): Izin
 {
     $hari = now('Asia/Jakarta')->startOfMonth()->addDays(9)->toDateString();
 
@@ -37,7 +37,7 @@ function izinUji(Pegawai $pegawai, string $statusApproval = 'pending'): Izin
         'nip' => $pegawai->nip,
         'tgl_mulai' => $hari,
         'tgl_selesai' => $hari,
-        'status' => 'izin',
+        'status' => $status,
         'keterangan' => 'Urusan keluarga',
         'status_approval' => $statusApproval,
     ]);
@@ -98,6 +98,21 @@ test('admin bisa membuka halaman validasi izin', function () {
             ->component('Admin/Izin')
             ->has('daftarIzin.data', 1)
             ->where('statistik.pending', 1)
+        );
+});
+
+test('filter jenis hanya menampilkan pengajuan yang dipilih', function () {
+    $guru = guruUji();
+    izinUji($guru);
+    izinUji($guru, 'pending', 'sakit');
+
+    $this->actingAs(adminUji(), 'admin')
+        ->get('/admin/izin?jenis=sakit')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('daftarIzin.data', 1)
+            ->where('daftarIzin.data.0.jenis', 'Sakit')
+            ->where('filter.jenis', 'sakit')
         );
 });
 

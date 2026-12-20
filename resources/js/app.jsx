@@ -4,6 +4,7 @@ import { hydrateRoot } from "react-dom/client";
 import { createInertiaApp } from "@inertiajs/react";
 import { resolvePageComponent } from "laravel-vite-plugin/inertia-helpers";
 import { ThemeProvider } from "./components/theme-provider";
+import { ConfirmProvider } from "./components/confirm-provider";
 
 // Cek apakah 'window' tersedia sebelum mengaksesnya agar aman saat SSR
 const appName =
@@ -21,7 +22,9 @@ createInertiaApp({
     setup({ el, App, props }) {
         const root = (
             <ThemeProvider>
-                <App {...props} />
+                <ConfirmProvider>
+                    <App {...props} />
+                </ConfirmProvider>
             </ThemeProvider>
         );
 

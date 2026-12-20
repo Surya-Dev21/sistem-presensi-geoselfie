@@ -427,6 +427,7 @@ class AdminController extends Controller
         $filter = [
             'status' => $request->input('status', 'pending'),
             'cari'   => $request->input('cari'),
+            'jenis'  => $request->input('jenis', 'all'),
         ];
 
         $daftarIzin = Izin::query()
@@ -434,6 +435,10 @@ class AdminController extends Controller
             ->when(
                 in_array($filter['status'], ['pending', 'approved', 'rejected'], true),
                 fn ($q) => $q->where('status_approval', $filter['status'])
+            )
+            ->when(
+                in_array($filter['jenis'], ['izin', 'sakit'], true),
+                fn ($q) => $q->where('status', $filter['jenis'])
             )
             ->when($filter['cari'], fn ($q) => $q->whereHas(
                 'pegawai',
