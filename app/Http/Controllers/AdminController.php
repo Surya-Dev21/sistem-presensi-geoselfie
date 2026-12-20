@@ -219,8 +219,10 @@ class AdminController extends Controller
     // ==========================================
     public function laporanIndex(Request $request)
     {
-        $bulan = $request->input('bulan', date('m'));
-        $tahun = $request->input('tahun', date('Y'));
+        $bulan = max(1, min(12, (int) $request->input('bulan', date('m'))));
+        $tahunRaw = $request->input('tahun', date('Y'));
+        $tahun = is_numeric($tahunRaw) ? (int) $tahunRaw : (int) date('Y');
+        $tahun = ($tahun >= 2000 && $tahun <= 2100) ? $tahun : (int) date('Y');
         $cari = $request->input('cari');
 
         $laporan = Absensi::with('pegawai:nip,nama_lengkap,jabatan')
@@ -234,7 +236,25 @@ class AdminController extends Controller
             })
             ->orderBy('tgl_absen', 'desc')
             ->paginate(15)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (Absensi $row) => [
+                'id'           => $row->id,
+                'nip'          => $row->nip,
+                'tgl_absen'    => $row->tgl_absen,
+                'jam_masuk'    => $row->jam_masuk,
+                'jam_keluar'   => $row->jam_keluar,
+                'status'       => $row->status,
+                'location_in'  => $row->location_in,
+                'location_out' => $row->location_out,
+                'jarak_in'     => $row->jarak_in,
+                'jarak_out'    => $row->jarak_out,
+                'foto_in_url'  => $row->foto_in ? Storage::disk('public')->url($row->foto_in) : null,
+                'foto_out_url' => $row->foto_out ? Storage::disk('public')->url($row->foto_out) : null,
+                'pegawai'      => $row->pegawai ? [
+                    'nama_lengkap' => $row->pegawai->nama_lengkap,
+                    'jabatan'      => $row->pegawai->jabatan,
+                ] : null,
+            ]);
 
         $statistik = [
             'total_hadir' => Absensi::whereMonth('tgl_absen', $bulan)->whereYear('tgl_absen', $tahun)->where('status', 'Hadir')->count(),
@@ -259,8 +279,10 @@ class AdminController extends Controller
     // ==========================================
     public function laporanExport(Request $request)
     {
-        $bulan = $request->input('bulan', date('m'));
-        $tahun = $request->input('tahun', date('Y'));
+        $bulan = max(1, min(12, (int) $request->input('bulan', date('m'))));
+        $tahunRaw = $request->input('tahun', date('Y'));
+        $tahun = is_numeric($tahunRaw) ? (int) $tahunRaw : (int) date('Y');
+        $tahun = ($tahun >= 2000 && $tahun <= 2100) ? $tahun : (int) date('Y');
         $cari = $request->input('cari');
         $format = $request->input('format', 'excel');
 

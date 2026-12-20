@@ -2,23 +2,28 @@
 
 namespace App\Exports;
 
+use Illuminate\Support\Enumerable;
+use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class LaporanAbsensiExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize, WithStyles
+class LaporanAbsensiExport implements FromCollection, ShouldAutoSize, WithEvents, WithHeadings, WithMapping, WithStyles
 {
     public function __construct(
         private $rows,
         private string $judulSheet = 'Laporan Absensi'
     ) {}
 
-    public function collection(): \Illuminate\Support\Enumerable
+    public function collection(): Enumerable
     {
-        return $this->rows instanceof \Illuminate\Support\Enumerable
+        return $this->rows instanceof Enumerable
             ? $this->rows
             : collect($this->rows);
     }
@@ -40,6 +45,10 @@ class LaporanAbsensiExport implements FromCollection, WithHeadings, WithMapping,
             'Status',
             'Jarak Masuk (m)',
             'Jarak Pulang (m)',
+            'Lokasi Masuk',
+            'Lokasi Pulang',
+            'Foto Masuk',
+            'Foto Pulang',
         ];
     }
 
@@ -55,6 +64,10 @@ class LaporanAbsensiExport implements FromCollection, WithHeadings, WithMapping,
             $row->status,
             $row->jarak_in ?? '-',
             $row->jarak_out ?? '-',
+            $row->location_in ?? '-',
+            $row->location_out ?? '-',
+            '', // kolom gambar foto masuk
+            '', // kolom gambar foto pulang
         ];
     }
 
@@ -63,5 +76,47 @@ class LaporanAbsensiExport implements FromCollection, WithHeadings, WithMapping,
         return [
             1 => ['font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '1E40AF']]],
         ];
+    }
+
+    public function registerEvents(): array
+    {
+        return [
+            AfterSheet::class => function (AfterSheet $event) {
+                $sheet = $event->sheet->getDelegate();
+                $rowIndex = 2;
+
+                foreach ($this->collection() as $row) {
+                    $sheet->getRowDimension($rowIndex)->setRowHeight(32);
+
+                    $this->tempelFoto($sheet, $row->foto_in ?? null, 'L', $rowIndex, 'Foto Masuk '.$rowIndex);
+                    $this->tempelFoto($sheet, $row->foto_out ?? null, 'M', $rowIndex, 'Foto Pulang '.$rowIndex);
+
+                    $rowIndex++;
+                }
+
+                foreach (['L', 'M'] as $kolom) {
+                    $sheet->getColumnDimension($kolom)->setWidth(8);
+                }
+            },
+        ];
+    }
+
+    // Sisipkan foto sebagai gambar di sel tertentu (dilewati jika file tidak ada).
+    private function tempelFoto(Worksheet $sheet, ?string $path, string $kolom, int $baris, string $nama): void
+    {
+        if (! $path || ! Storage::disk('public')->exists($path)) {
+            return;
+        }
+
+        $drawing = new Drawing;
+        $drawing->setName($nama);
+        $drawing->setDescription($nama);
+        $drawing->setPath(Storage::disk('public')->path($path));
+        $drawing->setResizeProportional(true);
+        $drawing->setHeight(38);
+        $drawing->setOffsetX(4);
+        $drawing->setOffsetY(3);
+        $drawing->setCoordinates($kolom.$baris);
+        $drawing->setWorksheet($sheet);
     }
 }
