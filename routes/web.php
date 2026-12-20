@@ -80,6 +80,7 @@ Route::middleware(['auth:admin'])->prefix('admin')->group(function () {
 
     // 3. Kelola Laporan Absen
     Route::get('/laporan', [AdminController::class, 'laporanIndex'])->name('admin.laporan.index');
+    Route::get('/laporan/cetak', [AdminController::class, 'laporanCetak'])->name('admin.laporan.cetak');
     Route::get('/laporan/export', [AdminController::class, 'laporanExport'])->name('admin.laporan.export');
 
     // 4. Kelola Jadwal Pelajaran

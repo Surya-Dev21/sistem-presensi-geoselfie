@@ -224,6 +224,7 @@ class AdminController extends Controller
         $tahun = is_numeric($tahunRaw) ? (int) $tahunRaw : (int) date('Y');
         $tahun = ($tahun >= 2000 && $tahun <= 2100) ? $tahun : (int) date('Y');
         $cari = $request->input('cari');
+        $status = $request->input('status');
 
         $laporan = Absensi::with('pegawai:nip,nama_lengkap,jabatan')
             ->whereMonth('tgl_absen', $bulan)
@@ -234,6 +235,7 @@ class AdminController extends Controller
                       ->orWhere('nip', 'like', "%{$cari}%");
                 });
             })
+            ->when($status, fn ($q) => $q->where('status', $status))
             ->orderBy('tgl_absen', 'desc')
             ->paginate(15)
             ->withQueryString()
@@ -270,8 +272,55 @@ class AdminController extends Controller
                 'bulan' => (string) (int) $bulan,
                 'tahun' => (string) $tahun,
                 'cari'  => $cari,
+                'status' => $status,
             ],
         ]);
+    }
+
+    // ==========================================
+    // CETAK LAPORAN ABSENSI (JSON ROWS)
+    // ==========================================
+    public function laporanCetak(Request $request)
+    {
+        $bulan = max(1, min(12, (int) $request->input('bulan', date('m'))));
+        $tahunRaw = $request->input('tahun', date('Y'));
+        $tahun = is_numeric($tahunRaw) ? (int) $tahunRaw : (int) date('Y');
+        $tahun = ($tahun >= 2000 && $tahun <= 2100) ? $tahun : (int) date('Y');
+        $cari = $request->input('cari');
+        $status = $request->input('status');
+
+        $rows = Absensi::with('pegawai:nip,nama_lengkap,jabatan')
+            ->whereMonth('tgl_absen', $bulan)
+            ->whereYear('tgl_absen', $tahun)
+            ->when($cari, function ($q, $cari) {
+                $q->whereHas('pegawai', function ($p) use ($cari) {
+                    $p->where('nama_lengkap', 'like', "%{$cari}%")
+                      ->orWhere('nip', 'like', "%{$cari}%");
+                });
+            })
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->orderBy('tgl_absen', 'desc')
+            ->get()
+            ->map(fn (Absensi $row) => [
+                'id'           => $row->id,
+                'nip'          => $row->nip,
+                'tgl_absen'    => $row->tgl_absen,
+                'jam_masuk'    => $row->jam_masuk,
+                'jam_keluar'   => $row->jam_keluar,
+                'status'       => $row->status,
+                'location_in'  => $row->location_in,
+                'location_out' => $row->location_out,
+                'jarak_in'     => $row->jarak_in,
+                'jarak_out'    => $row->jarak_out,
+                'foto_in_url'  => $row->foto_in ? Storage::disk('public')->url($row->foto_in) : null,
+                'foto_out_url' => $row->foto_out ? Storage::disk('public')->url($row->foto_out) : null,
+                'pegawai'      => $row->pegawai ? [
+                    'nama_lengkap' => $row->pegawai->nama_lengkap,
+                    'jabatan'      => $row->pegawai->jabatan,
+                ] : null,
+            ]);
+
+        return response()->json($rows);
     }
 
     // ==========================================
