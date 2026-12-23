@@ -10,6 +10,7 @@ import {
     FiX,
 } from "react-icons/fi";
 import AdminLayout from "@/components/admin-layout";
+import { TableSkeleton } from "@/components/data-skeleton";
 import { toastSuccess } from "@/lib/swal";
 import { useConfirm } from "@/components/confirm-provider";
 import {
@@ -27,6 +28,14 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
     const [cari, setCari] = useState(filter.cari || "");
     const [modalBuka, setModalBuka] = useState(false);
     const [editId, setEditId] = useState(null);
+    const [memuat, setMemuat] = useState(false);
+
+    const opsiMemuat = {
+        preserveState: true,
+        preserveScroll: true,
+        onStart: () => setMemuat(true),
+        onFinish: () => setMemuat(false),
+    };
 
     const form = useForm({
         nip: "",
@@ -41,7 +50,7 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
 
     const handleFilter = (e) => {
         e?.preventDefault();
-        router.get("/admin/jadwal", { hari, cari }, { preserveState: true, replace: true });
+        router.get("/admin/jadwal", { hari, cari }, { ...opsiMemuat, replace: true });
     };
 
     const bukaTambah = () => {
@@ -113,8 +122,7 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
             <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <h2 className="text-lg font-black text-slate-800 dark:text-white flex items-center gap-2">
-                            <FiCalendar className="text-blue-800 dark:text-blue-400" />
+                        <h2 className="text-lg font-black text-slate-800 dark:text-white">
                             Jadwal Pelajaran
                         </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -173,7 +181,13 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
                 </div>
 
                 {/* Tabel Jadwal */}
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+                <div
+                    aria-busy={memuat}
+                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden"
+                >
+                    {memuat ? (
+                        <TableSkeleton rows={5} cols={5} />
+                    ) : (
                     <ScrollArea className="w-full">
                         <table className="w-full text-left border-collapse text-xs min-w-[560px]">
                             <thead>
@@ -239,6 +253,7 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
                             </tbody>
                         </table>
                     </ScrollArea>
+                    )}
 
                     {/* Pagination */}
                     {jadwal.links && jadwal.links.length > 3 && (
@@ -248,8 +263,8 @@ export default function JadwalIndex({ jadwal, daftarGuru = [], filter = {} }) {
                                 {jadwal.links.map((link, idx) => (
                                     <button
                                         key={idx}
-                                        disabled={!link.url}
-                                        onClick={() => link.url && router.get(link.url)}
+                                        disabled={!link.url || memuat}
+                                        onClick={() => link.url && router.get(link.url, {}, opsiMemuat)}
                                         dangerouslySetInnerHTML={{ __html: link.label }}
                                         className={`px-2.5 py-1 rounded-lg font-bold text-xs ${
                                             link.active

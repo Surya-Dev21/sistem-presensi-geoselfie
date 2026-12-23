@@ -15,6 +15,7 @@ import {
 } from 'react-icons/fi';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import AdminLayout from '@/components/admin-layout';
+import { ChartSkeleton } from '@/components/data-skeleton';
 import {
     ChartContainer,
     ChartTooltip,
@@ -561,12 +562,11 @@ export default function Dashboard({
                         )}
                     </div>
 
-                    <div
-                        className={`relative mt-3 transition-opacity ${
-                            memuat ? 'opacity-50' : 'opacity-100'
-                        }`}
-                        aria-busy={memuat}
-                    >
+                    <div className="relative mt-3" aria-busy={memuat}>
+                        {memuat ? (
+                            <ChartSkeleton />
+                        ) : (
+                        <>
                         <ChartContainer
                             config={chartConfig}
                             className="h-64 w-full sm:h-72"
@@ -651,12 +651,14 @@ export default function Dashboard({
                             </BarChart>
                         </ChartContainer>
 
-                        {!adaDataChart && !memuat && (
+                        {!adaDataChart && (
                             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                                 <div className="rounded-xl bg-white/90 px-4 py-2 text-xs text-slate-500 shadow-sm backdrop-blur dark:bg-slate-900/90 dark:text-slate-400">
                                     Belum ada data presensi pada periode ini.
                                 </div>
                             </div>
+                        )}
+                        </>
                         )}
                     </div>
                 </motion.section>

@@ -172,7 +172,7 @@ function AdminLayoutShell({ children, title }: AdminLayoutProps) {
             active: pathname.startsWith("/admin/izin"),
             badge: notifCount,
         },
-        { label: "Laporan Absen", href: "/admin/laporan", Icon: FiBarChart2, active: pathname.startsWith("/admin/laporan") },
+        { label: "Laporan Presensi", href: "/admin/laporan", Icon: FiBarChart2, active: pathname.startsWith("/admin/laporan") },
         { label: "Jadwal Pelajaran", href: "/admin/jadwal", Icon: FiCalendar, active: pathname.startsWith("/admin/jadwal") },
     ];
 

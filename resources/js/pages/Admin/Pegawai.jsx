@@ -25,6 +25,7 @@ import {
     FiX,
 } from "react-icons/fi";
 import AdminLayout from "@/components/admin-layout";
+import { CardGridSkeleton, TableSkeleton } from "@/components/data-skeleton";
 import { toastSuccess } from "@/lib/swal";
 import { useConfirm } from "@/components/confirm-provider";
 import {
@@ -324,68 +325,6 @@ function GuruCard({ p, onEdit, onHapus }) {
     );
 }
 
-function DaftarSkeleton({ tampilan = "tabel" }) {
-    const bar = "animate-pulse rounded bg-slate-200 dark:bg-slate-800";
-    if (tampilan === "grid") {
-        return (
-            <div
-                aria-hidden="true"
-                className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-3"
-            >
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="space-y-3 rounded-2xl border border-slate-200/80 p-4 dark:border-slate-800">
-                        <div className="flex items-center gap-3">
-                            <div className={`h-9 w-9 flex-shrink-0 rounded-full ${bar}`} />
-                            <div className="flex-1 space-y-2">
-                                <div className={`h-3.5 w-2/3 ${bar}`} />
-                                <div className={`h-3 w-1/3 ${bar}`} />
-                            </div>
-                        </div>
-                        <div className={`h-3 w-1/2 ${bar}`} />
-                        <div className={`h-3 w-3/4 ${bar}`} />
-                        <div className={`h-10 rounded-xl ${bar}`} />
-                    </div>
-                ))}
-            </div>
-        );
-    }
-    return (
-        <div aria-hidden="true">
-            <div className="space-y-3 p-3 md:hidden">
-                {[0, 1, 2].map((i) => (
-                    <div key={i} className="space-y-3 rounded-2xl border border-slate-200/80 p-4 dark:border-slate-800">
-                        <div className="flex items-center gap-3">
-                            <div className={`h-9 w-9 flex-shrink-0 rounded-full ${bar}`} />
-                            <div className="flex-1 space-y-2">
-                                <div className={`h-3.5 w-2/3 ${bar}`} />
-                                <div className={`h-3 w-1/3 ${bar}`} />
-                            </div>
-                        </div>
-                        <div className={`h-10 rounded-xl ${bar}`} />
-                    </div>
-                ))}
-            </div>
-            <div className="hidden divide-y divide-slate-100 md:block dark:divide-slate-800">
-                {[0, 1, 2, 3, 4].map((i) => (
-                    <div key={i} className="flex items-center gap-6 px-6 py-4">
-                        <div className="flex flex-1 items-center gap-3">
-                            <div className={`h-9 w-9 flex-shrink-0 rounded-full ${bar}`} />
-                            <div className="flex-1 space-y-2">
-                                <div className={`h-3.5 w-1/2 ${bar}`} />
-                                <div className={`h-3 w-1/4 ${bar}`} />
-                            </div>
-                        </div>
-                        <div className={`h-3.5 w-28 ${bar}`} />
-                        <div className={`h-3.5 w-40 ${bar}`} />
-                        <div className={`h-3.5 w-20 ${bar}`} />
-                        <div className={`h-8 w-20 rounded-xl ${bar}`} />
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
-}
-
 function EmptyState({ adaFilter, onReset, onTambah }) {
     return (
         <div className="flex flex-col items-center justify-center gap-3 px-4 py-14 text-center">
@@ -441,7 +380,6 @@ export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
     const [jk, setJk] = useState(filter.jk || "");
     const [sort, setSort] = useState(filter.sort || "asc");
     const [memuat, setMemuat] = useState(false);
-    const [tampilSkeleton, setTampilSkeleton] = useState(false);
     const [modalBuka, setModalBuka] = useState(false);
     const [editData, setEditData] = useState(null);
     const [lihatPassword, setLihatPassword] = useState(false);
@@ -532,17 +470,6 @@ export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cari]);
-
-    // Skeleton hanya muncul bila pemuatan terasa lama (> 250 ms),
-    // supaya tidak berkedip pada permintaan yang cepat.
-    useEffect(() => {
-        if (!memuat) {
-            setTampilSkeleton(false);
-            return;
-        }
-        const timer = setTimeout(() => setTampilSkeleton(true), 250);
-        return () => clearTimeout(timer);
-    }, [memuat]);
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -721,11 +648,8 @@ export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
                 {/* Judul + aksi utama */}
                 <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                        <h2 className="flex flex-wrap items-center gap-2.5 text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+                        <h2 className="text-xl font-black text-slate-800 dark:text-white">
                             Data Guru &amp; Pegawai
-                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                {total} guru
-                            </span>
                         </h2>
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                             Kelola akun dan profil seluruh staf pengajar sekolah.
@@ -876,8 +800,12 @@ export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
                         {memuat ? "Memuat data…" : ""}
                     </span>
 
-                    {memuat && tampilSkeleton ? (
-                        <DaftarSkeleton tampilan={tampilan} />
+                    {memuat ? (
+                        tampilan === "grid" ? (
+                            <CardGridSkeleton />
+                        ) : (
+                            <TableSkeleton rows={5} cols={5} />
+                        )
                     ) : rows.length === 0 ? (
                         <EmptyState
                             adaFilter={adaFilter}
@@ -885,11 +813,7 @@ export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
                             onTambah={bukaModalTambah}
                         />
                     ) : (
-                        <div
-                            className={`transition-opacity ${
-                                memuat ? "opacity-60" : "opacity-100"
-                            }`}
-                        >
+                        <>
                             {tampilan === "grid" ? (
                                 <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-3">
                                     {rows.map((p) => (
@@ -1046,7 +970,7 @@ export default function PegawaiIndex({ daftarPegawai, filter = {} }) {
                                     </nav>
                                 )}
                             </div>
-                        </div>
+                        </>
                     )}
                 </section>
             </div>

@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { Head, router } from '@inertiajs/react';
 import {
     FiAlertCircle,
-    FiBarChart2,
     FiCheckCircle,
     FiChevronLeft,
     FiChevronRight,
@@ -21,6 +20,7 @@ import {
     FiXCircle,
 } from 'react-icons/fi';
 import AdminLayout from '@/components/admin-layout';
+import { TableSkeleton } from '@/components/data-skeleton';
 import {
     Select,
     SelectContent,
@@ -356,9 +356,9 @@ function LembarLaporan({ rows, meta, foto, pratinjau = false }) {
             style={{ fontSize: 11, lineHeight: 1.4 }}
         >
             <div className="border-b-2 border-slate-900 pb-2 text-center">
-                <h1 className="text-[15px] font-bold tracking-wide uppercase">
+                <h2 className="text-[15px] font-bold tracking-wide uppercase text-slate-800 dark:text-slate-200">
                     Laporan Presensi Guru
-                </h1>
+                </h2>
                 <p className="mt-0.5 text-[12px]">Periode {meta.periode}</p>
             </div>
 
@@ -921,14 +921,13 @@ export default function LaporanIndex({ laporan, statistik = {}, filter = {} }) {
     /* -------------------------------- Render -------------------------------- */
 
     return (
-        <AdminLayout title="Laporan Absensi Guru">
+        <AdminLayout title="Laporan Presensi Guru">
             <Head title="Laporan Presensi - SIPRES Admin" />
 
             <div className="space-y-4">
                 {/* HEADER */}
                 <div>
-                    <h2 className="flex items-center gap-2 text-lg font-black text-slate-800 dark:text-white">
-                        <FiBarChart2 className="text-blue-800 dark:text-blue-400" aria-hidden="true" />
+                    <h2 className="text-lg font-black text-slate-800 dark:text-white">
                         Laporan Presensi Guru
                     </h2>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -1108,8 +1107,10 @@ export default function LaporanIndex({ laporan, statistik = {}, filter = {} }) {
                         </Button>
                     </div>
 
-                    <div className={`transition-opacity ${loading ? 'pointer-events-none opacity-50' : ''}`}>
-                        {data.length === 0 ? (
+                    <div>
+                        {loading ? (
+                            <TableSkeleton rows={6} cols={7} />
+                        ) : data.length === 0 ? (
                             <div className="space-y-3 px-4 py-14 text-center">
                                 <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
                                     <FiInbox className="h-6 w-6 text-slate-400" aria-hidden="true" />

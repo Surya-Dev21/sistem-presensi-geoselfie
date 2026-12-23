@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import {
     FiCamera,
@@ -119,14 +119,17 @@ const inisialDari = (nama) =>
 
 export default function Profil({ pegawai }) {
     const confirm = useConfirm();
-    const awal = {
-        nama: pegawai?.nama ?? '',
-        nip: pegawai?.nip ?? '',
-        email: pegawai?.email ?? '',
-        no_hp: pegawai?.no_hp ?? '',
-    };
+    const awal = useMemo(
+        () => ({
+            nama: pegawai?.nama ?? '',
+            nip: String(pegawai?.nip ?? ''),
+            email: pegawai?.email ?? '',
+            no_hp: pegawai?.no_hp ?? '',
+        }),
+        [pegawai?.nama, pegawai?.nip, pegawai?.email, pegawai?.no_hp]
+    );
 
-    const info = useForm(awal);
+    const info = useForm({ ...awal });
     const sandi = useForm({
         password_lama: '',
         password_baru: '',
@@ -143,9 +146,8 @@ export default function Profil({ pegawai }) {
     const tampilFoto = fotoPreview || pegawai?.foto || null;
     const namaTampil = info.data.nama || pegawai?.nama || 'Guru';
 
-    const adaPerubahanInfo = ['nama', 'nip', 'email', 'no_hp'].some(
-        (k) => (info.data[k] ?? '') !== (awal[k] ?? '')
-    );
+    const sama = (a, b) => String(a ?? '').trim() === String(b ?? '').trim();
+    const adaPerubahanInfo = ['nama', 'nip', 'email', 'no_hp'].some((k) => !sama(info.data[k], awal[k]));
     const adaIsiSandi = !!sandi.data.password_baru || !!sandi.data.password_lama;
 
     const simpanInfo = async (e) => {
@@ -153,14 +155,14 @@ export default function Profil({ pegawai }) {
 
         // Kirim HANYA field yang berubah → tidak ada validasi field lain
         const payload = Object.fromEntries(
-            Object.entries(info.data).filter(([k, v]) => (v ?? '') !== (awal[k] ?? ''))
+            Object.entries(awal).flatMap(([k]) => (sama(info.data[k], awal[k]) ? [] : [[k, info.data[k]]]))
         );
         if (Object.keys(payload).length === 0) {
             toastSuccess('Tidak ada perubahan untuk disimpan.');
             return;
         }
 
-        if (payload.nip && payload.nip !== awal.nip) {
+        if (payload.nip !== undefined && !sama(payload.nip, awal.nip)) {
             const ok = await confirm({
                 title: 'Ubah NIP?',
                 text: 'Seluruh riwayat presensi, izin, dan jadwal mengajar akan dipindahkan ke NIP baru. Pastikan NIP baru sudah benar.',
@@ -170,7 +172,22 @@ export default function Profil({ pegawai }) {
             if (!ok) return;
         }
 
-        info.transform(() => payload).put('/profil', { preserveScroll: true });
+        info.transform(() => payload);
+        info.put('/profil', {
+            preserveScroll: true,
+            onSuccess: (page) => {
+                const p = page?.props?.pegawai ?? {};
+                const next = {
+                    nama: p.nama ?? '',
+                    nip: String(p.nip ?? ''),
+                    email: p.email ?? '',
+                    no_hp: p.no_hp ?? '',
+                };
+                info.setDefaults(next);
+                info.setData(next);
+            },
+            onFinish: () => info.transform((data) => data),
+        });
     };
 
     const simpanSandi = (e) => {

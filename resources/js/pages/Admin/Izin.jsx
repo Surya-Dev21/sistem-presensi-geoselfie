@@ -20,6 +20,7 @@ import {
     FiXCircle,
 } from 'react-icons/fi';
 import AdminLayout from '@/components/admin-layout';
+import { ListSkeleton, TableSkeleton } from '@/components/data-skeleton';
 import { toastSuccess } from '@/lib/swal';
 import { useConfirm } from '@/components/confirm-provider';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -343,6 +344,14 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
     const [alasanTolak, setAlasanTolak] = useState('');
     const [errorAlasan, setErrorAlasan] = useState('');
     const [prosesTolak, setProsesTolak] = useState(false);
+    const [memuat, setMemuat] = useState(false);
+
+    const opsiMemuat = {
+        preserveState: true,
+        preserveScroll: true,
+        onStart: () => setMemuat(true),
+        onFinish: () => setMemuat(false),
+    };
 
     /* ---------------------------- Turunan data ---------------------------- */
 
@@ -381,7 +390,7 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
         const params = { status: nilai.status };
         if (nilai.cari) params.cari = nilai.cari;
         if (nilai.jenis && nilai.jenis !== 'all') params.jenis = nilai.jenis;
-        router.get(BASE_URL, params, { preserveState: true, preserveScroll: true });
+        router.get(BASE_URL, params, opsiMemuat);
     };
 
     // Pencarian otomatis (debounce) saat mengetik.
@@ -588,7 +597,7 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
                         <p className="text-[11px] font-semibold tracking-wider text-blue-700 uppercase dark:text-blue-400">
                             Manajemen Izin
                         </p>
-                        <h2 className="mt-0.5 text-xl font-black tracking-tight text-slate-900 sm:text-2xl dark:text-white">
+                        <h2 className="text-xl font-black text-slate-800 dark:text-white">
                             Validasi Pengajuan Izin
                         </h2>
                         <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
@@ -598,7 +607,14 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
                     </div>
                     <button
                         type="button"
-                        onClick={() => router.reload({ preserveScroll: true })}
+                        onClick={() =>
+                            router.reload({
+                                preserveScroll: true,
+                                onStart: () => setMemuat(true),
+                                onFinish: () => setMemuat(false),
+                            })
+                        }
+                        disabled={memuat}
                         className={`inline-flex h-10 shrink-0 items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:self-auto dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${FOCUS_RING}`}
                     >
                         <FiRefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -709,7 +725,11 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
                 </section>
 
                 {/* DAFTAR */}
-                <section className={`${CARD} overflow-hidden`} aria-label="Daftar pengajuan izin">
+                <section
+                    className={`${CARD} overflow-hidden`}
+                    aria-label="Daftar pengajuan izin"
+                    aria-busy={memuat}
+                >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-6 dark:border-slate-800">
                         <h3 className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                             Daftar pengajuan
@@ -721,7 +741,16 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
                         )}
                     </div>
 
-                    {data.length === 0 ? (
+                    {memuat ? (
+                        <>
+                            <div className="hidden md:block">
+                                <TableSkeleton rows={5} cols={6} />
+                            </div>
+                            <div className="md:hidden">
+                                <ListSkeleton items={3} />
+                            </div>
+                        </>
+                    ) : data.length === 0 ? (
                         <EmptyState adaFilter={adaFilterAktif} onReset={resetSemuaFilter} />
                     ) : (
                         <>
@@ -1150,8 +1179,12 @@ export default function IzinAdmin({ daftarIzin, filter = {}, statistik = {} }) {
                                         key={i}
                                         href={link.url}
                                         preserveScroll
+                                        onStart={() => setMemuat(true)}
+                                        onFinish={() => setMemuat(false)}
                                         aria-current={link.active ? 'page' : undefined}
                                         className={`flex h-9 min-w-9 items-center justify-center rounded-xl border px-2 text-xs font-semibold transition ${FOCUS_RING} ${
+                                            memuat ? 'pointer-events-none opacity-50' : ''
+                                        } ${
                                             link.active
                                                 ? 'border-blue-800 bg-blue-800 text-white'
                                                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'

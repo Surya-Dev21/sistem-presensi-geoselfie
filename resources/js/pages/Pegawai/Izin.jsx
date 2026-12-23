@@ -18,6 +18,7 @@ import {
     FiXCircle,
 } from 'react-icons/fi';
 import GuruLayout from '@/components/guru-layout';
+import { ListSkeleton } from '@/components/data-skeleton';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -96,6 +97,7 @@ export default function Izin({ riwayatIzin = [] }) {
     const [previewUrl, setPreviewUrl] = useState(null);
     const [isDragging, setIsDragging] = useState(false);
     const [statusFilter, setStatusFilter] = useState('Semua');
+    const [memuat, setMemuat] = useState(false);
     const errorRef = useRef(null);
     const previewRef = useRef(null);
 
@@ -248,7 +250,11 @@ export default function Izin({ riwayatIzin = [] }) {
         });
         if (!ok) return;
 
-        router.delete(`/izin/${item.id}`, { preserveScroll: true });
+        router.delete(`/izin/${item.id}`, {
+            preserveScroll: true,
+            onStart: () => setMemuat(true),
+            onFinish: () => setMemuat(false),
+        });
     };
 
     const inputClass =
@@ -675,8 +681,10 @@ export default function Izin({ riwayatIzin = [] }) {
                                 )}
                             </CardHeader>
 
-                            <CardContent className="p-4 pt-2 flex-1">
-                                {riwayatIzin.length === 0 ? (
+                            <CardContent className="p-4 pt-2 flex-1" aria-busy={memuat}>
+                                {memuat ? (
+                                    <ListSkeleton items={3} />
+                                ) : riwayatIzin.length === 0 ? (
                                     <div className="h-full flex flex-col items-center justify-center py-12 text-center space-y-2">
                                         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
                                             <FiInbox className="h-5 w-5" aria-hidden="true" />

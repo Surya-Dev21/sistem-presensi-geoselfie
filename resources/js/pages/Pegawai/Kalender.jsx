@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Head, router } from "@inertiajs/react";
 import { motion, useReducedMotion } from "framer-motion";
 import GuruLayout from "@/components/guru-layout";
+import { ListSkeleton, TableSkeleton } from "@/components/data-skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -562,13 +563,17 @@ export default function RiwayatPresensi({
                             </div>
                         </CardHeader>
 
-                        <CardContent
-                            aria-busy={loading}
-                            className={`p-0 transition-opacity duration-200 ${
-                                loading ? "pointer-events-none opacity-50" : ""
-                            }`}
-                        >
-                            {tampil.length === 0 ? (
+                        <CardContent aria-busy={loading} className="p-0">
+                            {loading ? (
+                                <>
+                                    <div className="hidden md:block">
+                                        <TableSkeleton rows={5} cols={5} />
+                                    </div>
+                                    <div className="md:hidden">
+                                        <ListSkeleton items={3} />
+                                    </div>
+                                </>
+                            ) : tampil.length === 0 ? (
                                 <div className="px-6 py-10 text-center">
                                     <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
                                         <FiCalendar className="h-5 w-5" aria-hidden="true" />
